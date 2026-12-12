@@ -230,3 +230,13 @@ def test_edit_pdf():
     assert r.status_code == 200, r.text
     assert "Approved by Anysol" in reader(r.content).pages[0].extract_text()
     assert run("sign", [("a.pdf", make_pdf(1))], edits="[]").status_code == 400
+
+
+def test_look_scanned():
+    for color in ("gray", "color", "bw"):
+        r = run("look-scanned", [("a.pdf", make_pdf(2))], color=color, dpi="100")
+        assert r.status_code == 200, r.text
+        rd = reader(r.content)
+        assert len(rd.pages) == 2
+        assert not rd.pages[0].extract_text().strip()  # text is now an image, like a real scan
+        assert round(float(rd.pages[0].mediabox.width)) == 595

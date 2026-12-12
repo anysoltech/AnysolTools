@@ -1029,3 +1029,95 @@ def edit_pdf(files, out_dir, edits="[]", **_):
 
         page.merge_translated_page(_overlay(W, H, draw), float(box.left), float(box.bottom))
     return write_pdf(w, out_dir / f"{stem(src)}_edited.pdf")
+
+
+# ---------------------------------------------------------------- make it look scanned
+
+def look_scanned(files, out_dir, color="gray", tilt="slight", noise="medium", blur="slight",
+                 paper="off-white", border="yes", dpi="150", **_):
+    """Rasterize each page and add the imperfections of a real scan: a small random
+    tilt, paper tone, grain, softness, uneven lighting and a dark scanner edge."""
+    import random
+
+    from PIL import ImageChops, ImageEnhance, ImageFilter
+
+    src = files[0]
+    open_pdf(src)
+    scale = _num(dpi, 150, 100, 300) / 72
+    tilt_max = {"none": 0, "slight": 0.8, "more": 2.0}.get(tilt, 0.8)
+    noise_amt = {"none": 0, "low": 8, "medium": 16, "high": 28}.get(noise, 16)
+    blur_r = {"none": 0, "slight": 0.6, "more": 1.2}.get(blur, 0.6)
+    paper_rgb = {"white": (255, 255, 255), "off-white": (246, 243, 234),
+                 "yellowed": (240, 230, 205)}.get(paper, (246, 243, 234))
+    rng = random.Random()
+    doc = pdfium.PdfDocument(str(src))
+    out = out_dir / f"{stem(src)}_scanned.pdf"
+    c = None
+    try:
+        if len(doc) > MAX_RENDER_PAGES:
+            raise ToolError(f"This PDF has more than {MAX_RENDER_PAGES} pages.")
+        for i in range(len(doc)):
+            page = doc[i]
+            pw, ph = page.get_size()
+            img = page.render(scale=scale).to_pil().convert("RGB")
+            W, H = img.size
+            if color in ("gray", "bw"):
+                img = img.convert("L").convert("RGB")
+            # paper tone: multiply white areas towards the paper colour
+            img = ImageChops.multiply(img, Image.new("RGB", img.size, paper_rgb))
+            # slight shift and tilt, as if the sheet lay crooked on the glass
+            angle = rng.uniform(-tilt_max, tilt_max) if tilt_max else 0
+            dx, dy = rng.randint(-W // 120, W // 120), rng.randint(-H // 120, H // 120)
+            if angle or dx or dy:
+                img = img.rotate(angle, resample=Image.BICUBIC, translate=(dx, dy), fillcolor=paper_rgb)
+            # uneven lighting: a soft gradient across the page
+            grad = Image.linear_gradient("L").rotate(rng.choice([0, 90, 180, 270])).resize((W, H))
+            shade = Image.eval(grad, lambda v: 255 - v // 14)
+            img = ImageChops.multiply(img, Image.merge("RGB", (shade, shade, shade)))
+            if blur_r:
+                img = img.filter(ImageFilter.GaussianBlur(blur_r * scale / 2))
+            if noise_amt:
+                grain = Image.effect_noise((W, H), noise_amt).convert("L")
+                # add zero-centred grain: pixel + (noise - 128)
+                img = ImageChops.add(img, Image.merge("RGB", (grain,) * 3), scale=1.0, offset=-128)
+                # a few dust specks
+                from PIL import ImageDraw
+                d = ImageDraw.Draw(img)
+                for _ in range(rng.randint(3, 12)):
+                    x, y, r = rng.randint(0, W), rng.randint(0, H), rng.uniform(0.5, 1.6) * scale
+                    g = rng.randint(60, 140)
+                    d.ellipse((x - r, y - r, x + r, y + r), fill=(g, g, g))
+            img = ImageEnhance.Contrast(img).enhance(1.08)
+            if border == "yes":
+                # dark scanner-lid shadow along one edge
+                from PIL import ImageDraw
+                edge = Image.new("L", (W, H), 255)
+                ed = ImageDraw.Draw(edge)
+                side = rng.choice(["left", "right", "top"])
+                width = int(rng.uniform(0.004, 0.012) * W)
+                box = {"left": (0, 0, width, H), "right": (W - width, 0, W, H), "top": (0, 0, W, width)}[side]
+                ed.rectangle(box, fill=70)
+                edge = edge.filter(ImageFilter.GaussianBlur(width / 2 + 1))
+                img = ImageChops.multiply(img, Image.merge("RGB", (edge,) * 3))
+            if color == "bw":
+                img = img.convert("L").point(lambda v: 255 if v > 150 else 0).convert("1")
+            elif color == "gray":
+                img = img.convert("L")
+            buf = io.BytesIO()
+            if color == "bw":
+                img.save(buf, "PNG", optimize=True)
+            else:
+                img.save(buf, "JPEG", quality=72, optimize=True)
+            buf.seek(0)
+            if c is None:
+                c = canvas.Canvas(str(out), pagesize=(pw, ph))
+            else:
+                c.setPageSize((pw, ph))
+            c.drawImage(ImageReader(buf), 0, 0, pw, ph)
+            c.showPage()
+    finally:
+        doc.close()
+    c.setTitle(f"Scan {dt.date.today().isoformat()}")
+    c.setProducer("Scanner")
+    c.save()
+    return out
