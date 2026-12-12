@@ -1,4 +1,4 @@
-"""Anysol PDF Suite: stateless PDF and image tools.
+"""Anysol Suite: stateless PDF and image tools.
 
 Every request gets its own temporary directory. Uploads are streamed into it,
 processed, and the result is streamed back; the directory is deleted as soon as
@@ -30,7 +30,7 @@ from .tools import BY_ID, available, public_list
 mimetypes.add_type("text/javascript", ".mjs")
 mimetypes.add_type("application/wasm", ".wasm")
 
-APP_NAME = os.getenv("APP_NAME", "Anysol PDF Suite")
+APP_NAME = os.getenv("APP_NAME", "Anysol Suite")
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "100"))
 MAX_FILES = int(os.getenv("MAX_FILES", "30"))
 MAX_CONCURRENT_JOBS = int(os.getenv("MAX_CONCURRENT_JOBS", "4"))

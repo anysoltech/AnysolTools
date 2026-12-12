@@ -1,4 +1,4 @@
-# Anysol PDF Suite - container image for Azure App Service (Web App for Containers)
+# Anysol Suite - container image for Azure App Service (Web App for Containers)
 ARG BASE_IMAGE=python:3.13-slim
 FROM ${BASE_IMAGE}
 
