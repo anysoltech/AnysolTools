@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anysol PDF Suite: free PDF and image tools by Anysol Technologies</title>
+  <meta name="description" content="Merge, split, compress, convert, protect and edit PDFs and images in your browser. Built by Anysol Technologies. Files are deleted right after processing.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a href="#/" class="brand" aria-label="Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="currentColor"/><path d="M9 23 16 8l7 15M11.8 17.5h8.4" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <span class="brand-text"><strong>Anysol</strong> <span id="brand-product">PDF Suite</span></span>
+      </a>
+      <nav class="topnav" id="topnav"></nav>
+    </div>
+  </header>
+
+  <main id="app" class="wrap" tabindex="-1"></main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div>
+        <strong>Anysol Technologies</strong>
+        <p>Your files are processed on our server and deleted as soon as your download starts. We keep no copies and no accounts.</p>
+      </div>
+      <p class="muted">© <span id="year"></span> Anysol Technologies. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <template id="tpl-home">
+    <section class="hero">
+      <p class="eyebrow">By Anysol Technologies</p>
+      <h1>Every tool you need for PDFs and images, in one place</h1>
+      <p class="lead">Merge, split, compress, convert and secure your documents in a few clicks. No sign-up, nothing stored.</p>
+    </section>
+    <div class="filters" role="tablist" aria-label="Tool categories"></div>
+    <section class="grid" aria-live="polite"></section>
+  </template>
+
+  <template id="tpl-tool">
+    <section class="tool">
+      <a href="#/" class="back">← All tools</a>
+      <div class="tool-head">
+        <span class="tool-icon big"></span>
+        <div>
+          <h1 class="tool-title"></h1>
+          <p class="tool-desc lead"></p>
+        </div>
+      </div>
+
+      <div class="stage stage-pick">
+        <label class="drop" tabindex="0">
+          <input type="file" class="file-input" hidden>
+          <span class="drop-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          <span class="drop-title">Choose files</span>
+          <span class="drop-sub">or drop them here</span>
+          <span class="drop-accept muted"></span>
+        </label>
+      </div>
+
+      <div class="stage stage-config" hidden>
+        <div class="config">
+          <div class="files-panel">
+            <div class="panel-head">
+              <h2>Files</h2>
+              <button type="button" class="link add-more">+ Add more</button>
+            </div>
+            <p class="sort-hint muted" hidden>Drag to change the order.</p>
+            <ul class="file-list"></ul>
+          </div>
+          <form class="options-panel" novalidate>
+            <h2>Options</h2>
+            <div class="options"></div>
+            <p class="error" role="alert" hidden></p>
+            <button type="submit" class="btn primary run"></button>
+          </form>
+        </div>
+      </div>
+
+      <div class="stage stage-work" hidden>
+        <div class="card center">
+          <div class="spinner" aria-hidden="true"></div>
+          <h2 class="work-title">Uploading…</h2>
+          <div class="progress"><span></span></div>
+          <p class="muted work-sub">Keep this tab open.</p>
+        </div>
+      </div>
+
+      <div class="stage stage-done" hidden>
+        <div class="card center">
+          <div class="done-badge" aria-hidden="true">✓</div>
+          <h2>Your file is ready</h2>
+          <p class="muted done-meta"></p>
+          <a class="btn primary download" download>Download</a>
+          <div class="done-actions">
+            <button type="button" class="link again">Process another file</button>
+            <a href="#/" class="link">Try another tool</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </template>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>
