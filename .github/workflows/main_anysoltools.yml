@@ -61,9 +61,8 @@ jobs:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     needs: build
-    environment:
-      name: 'Production'
-      url: ${{ steps.deploy-to-webapp.outputs.webapp-url }}
+    # No `environment:` here: the Azure federated credential trusts the main branch,
+    # and adding an environment would change the identity GitHub presents.
     permissions:
       id-token: write
       contents: read
