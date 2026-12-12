@@ -129,7 +129,7 @@ jobs:
         run: |
           URL="${{ steps.deploy-to-webapp.outputs.webapp-url }}"
           for i in 1 2 3 4 5 6; do
-            if curl -fsS "$URL/healthz"; then echo; curl -fsS "$URL/api/config" | head -c 300; exit 0; fi
+            if curl -fsS "$URL/healthz"; then echo; curl -fsS -o config.json "$URL/api/config"; head -c 300 config.json; echo; exit 0; fi
             sleep 20
           done
           echo "::error::$URL/healthz did not answer"; exit 1
