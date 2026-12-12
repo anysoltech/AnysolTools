@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AnysolSuite/AnysolSuite.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AnysolSuite.Tests/AnysolSuite.Tests.csproj" />
+  </Folder>
+</Solution>

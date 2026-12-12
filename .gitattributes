@@ -1,0 +1,13 @@
+# Keep binary files byte-for-byte on every platform (some PDFs are pure ASCII and
+# would otherwise be "text" to git and get CRLF line endings on Windows checkouts).
+*.pdf binary
+*.pptx binary
+*.docx binary
+*.xlsx binary
+*.ttf binary
+*.png binary
+*.jpg binary
+*.wasm binary
+*.bcmap binary
+*.pfb binary
+*.icc binary

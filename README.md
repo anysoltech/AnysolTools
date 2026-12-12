@@ -4,7 +4,10 @@ PDF and image tools in the browser, built by **Anysol Technologies**. Stateless:
 database, no accounts, no stored files. Each upload is processed in its own
 temporary folder that is deleted as soon as the result has been sent back.
 
-## Tools (37)
+Built with **ASP.NET Core on .NET 10 (LTS)** and deployed to a **Windows Azure App
+Service** (`anysoltools`).
+
+## Tools (36)
 
 | Group | Tools |
 |---|---|
@@ -12,13 +15,13 @@ temporary folder that is deleted as soon as the result has been sent back.
 | Organize | Merge, Split (ranges, every page, every N pages, bookmarks, file size), Organize Pages (visual thumbnails across several PDFs), Reorder Pages, Remove Pages, Rotate, Alternate & Mix |
 | Optimize | Compress, OCR (searchable scans), Grayscale, Flatten, Repair |
 | Page Layout | Crop (automatic or by margins), Resize Pages, Pages per Sheet (2/4/6/9-up), Split Pages in Half |
-| Convert from PDF | PDF to Word, PDF to Excel, PDF to PowerPoint, PDF to JPG/PNG, PDF to Text, Extract Images |
-| Convert to PDF | JPG (and PNG, WebP, BMP, GIF, TIFF) to PDF, Office to PDF, HTML to PDF |
+| Convert from PDF | PDF to Word, PDF to Excel, PDF to PowerPoint, PDF to JPG/PNG, PDF to Text, Make PDF Look Scanned, Extract Images |
+| Convert to PDF | JPG (and PNG, WebP, BMP, GIF, TIFF) to PDF |
 | Security | Protect (AES-256), Unlock, Edit Metadata |
 | Images | Compress Image, Resize Image, Convert Image (JPG / PNG / WebP) |
 
-Office and HTML to PDF use LibreOffice; OCR uses Tesseract. Each of those tools only
-appears when its program is installed, which the Docker image does by default.
+Office to PDF and HTML to PDF are not offered: they need LibreOffice, which can't run
+on a Windows App Service.
 
 Notes on behaviour:
 
@@ -28,146 +31,127 @@ Notes on behaviour:
   tables and pictures). Complex magazine-style layouts won't be pixel-identical.
 - **PDF to PowerPoint** puts each page on a slide as an image.
 - **OCR** keeps the original page and adds an invisible text layer, so the file looks the
-  same but becomes searchable and selectable.
+  same but becomes searchable and selectable. Languages: English, Hindi, Telugu, Tamil,
+  Kannada, Marathi, Bengali, French, German, Spanish, Arabic (set in the workflow's
+  `OCR_LANGS`).
+- **Make PDF Look Scanned** renders each page as an image and adds tilt, paper tone,
+  grain, softness, uneven lighting and a scanner-edge shadow.
 
 ## Stack
 
-- **Python 3.13 + FastAPI**, served by Uvicorn.
-- **pypdf** (merge/split/rotate/layout/overlays/forms), **pikepdf** (compression,
-  encryption, grayscale, flatten, repair, image extraction), **pypdfium2** (rendering),
-  **Pillow** (images), **reportlab** (drawing text, shapes and signatures),
-  **pdfplumber** (text and table extraction), **python-docx**, **openpyxl**,
-  **python-pptx** (Office output), **LibreOffice** headless (Office/HTML to PDF),
-  **Tesseract** (OCR).
-- Front end: plain HTML, CSS and JavaScript in `app/static/` (no build step). It draws
-  itself from `/api/config`, so a simple tool only needs an entry in `app/tools.py`.
-  The editor, signer and page organizer (`app/static/ui/`) use **pdf.js** (Apache-2.0,
-  vendored in `app/static/vendor/pdfjs/`) to show pages in the browser; the edits are
-  applied to the real PDF on the server.
+| Library | Used for | Licence |
+|---|---|---|
+| ASP.NET Core (.NET 10) | HTTP API, static site | MIT |
+| [PDFsharp](https://github.com/empira/PDFsharp) 6.2 | Merge, split, page layout, drawing, encryption, forms | MIT |
+| [PDFtoImage](https://github.com/sungaila/PDFtoImage) (PDFium + SkiaSharp) | Rendering pages | MIT / BSD |
+| [SkiaSharp](https://github.com/mono/SkiaSharp) | Image processing | MIT |
+| [PdfPig](https://github.com/UglyToad/PdfPig) | Text, words and embedded images | Apache-2.0 |
+| [Tabula](https://github.com/BobLd/tabula-sharp) | Table detection (PDF to Excel / Word) | MIT |
+| [Open XML SDK](https://github.com/dotnet/Open-XML-SDK), [ClosedXML](https://github.com/ClosedXML/ClosedXML) | Word, PowerPoint and Excel output | MIT |
+| [Tesseract](https://github.com/charlesw/tesseract) + tessdata_fast | OCR (Windows x86/x64) | Apache-2.0 |
+| [LibTiff.Net](https://github.com/BitMiracle/libtiff.net) | Reading TIFF images | BSD |
+| Liberation fonts | Text drawn into PDFs | SIL OFL 1.1 |
+| [pdf.js](https://mozilla.github.io/pdf.js/) | Page previews in the editor and organizer | Apache-2.0 |
 
-All libraries are permissively licensed (BSD / MIT / MPL / Apache), so the app can be
-used commercially without AGPL obligations.
+All of them are permissively licensed, so the app can be used commercially without
+AGPL obligations. (PDFsharp is pinned to 6.2.x: later versions changed licence.)
+
+The front end is plain HTML, CSS and JavaScript in `src/AnysolSuite/wwwroot/` (no build
+step). It draws itself from `/api/config`, so a simple tool only needs an entry in
+`Tools/Registry.cs`.
 
 ## Project layout
 
 ```
-app/
-  main.py        HTTP API, upload limits, temp-folder lifecycle, static site
-  tools.py       Tool registry (names, descriptions, options shown in the UI)
-  processing.py  Core PDF / image / Office processing
-  extra.py       Layout, clean-up, Office output, OCR, forms, editor and organizer
-  static/        index.html, styles.css, app.js, favicon.svg
-  static/ui/     editor.mjs (edit & sign), organizer.mjs, pdf.mjs (pdf.js loader)
-tests/           End-to-end tests for every tool (test_api.py, test_extra.py)
-Dockerfile, startup.sh
+AnysolSuite.slnx
+src/AnysolSuite/
+  Program.cs          HTTP endpoints, upload limits, static site
+  Infrastructure.cs   Settings, per-request temp folders, cleanup sweep
+  Fonts.cs            Bundled fonts for PDFsharp
+  Tools/Registry.cs   Tool list (names, descriptions, options shown in the UI)
+  Tools/Core.cs       Shared PDF helpers (page ranges, drawing on rotated pages)
+  Tools/Organize.cs   Merge, split, rotate, reorder, organize, crop, resize, n-up
+  Tools/Edit.cs       Page numbers, watermark, header & footer, visual editor
+  Tools/Forms.cs      Read, fill and flatten forms
+  Tools/Optimize.cs   Compress, grayscale, flatten, repair, OCR
+  Tools/Convert.cs    PDF to images / text / Word / Excel / PowerPoint, images to PDF, look scanned
+  Tools/Images.cs     Image compress / resize / convert
+  Tools/Security.cs   Protect, unlock, metadata
+  wwwroot/            index.html, styles.css, app.js, ui/ (editor, organizer), vendor/pdfjs
+  web.config          IIS settings for App Service (upload size limit)
+tests/AnysolSuite.Tests/
+  End-to-end tests for every tool, through the HTTP API
 ```
 
 ## Run locally
 
-```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-./startup.sh            # http://localhost:8000
-```
-
-Tests: `pip install -r requirements-dev.txt && python -m pytest -q`
-(Office, HTML and OCR tests are skipped when LibreOffice or Tesseract isn't installed.)
-
-With Docker:
+Needs the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ```bash
-docker build -t anysol-pdf .
-docker run -p 8000:8000 anysol-pdf
-# smaller image without Office/HTML to PDF and OCR:
-docker build --build-arg INSTALL_OFFICE=false --build-arg OCR_LANGS="" -t anysol-pdf:lite .
-# choose OCR languages (Tesseract codes):
-docker build --build-arg OCR_LANGS="eng hin tel" -t anysol-pdf .
+dotnet run --project src/AnysolSuite        # http://localhost:5018
+dotnet test AnysolSuite.slnx
 ```
 
-## Configuration (environment variables / Azure App Settings)
+OCR only appears when Tesseract's language data is present. On Windows, download it
+into `src/AnysolSuite/tessdata/` (the CI workflow shows how):
+`eng.traineddata` from [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) and
+`pdf.ttf` from [tesseract/tessdata](https://github.com/tesseract-ocr/tesseract/tree/main/tessdata).
+The Tesseract native libraries ship for Windows only, so OCR is hidden on Linux and macOS
+(and its test is skipped there); everything else runs on all three.
+
+## Configuration (Azure App Settings / environment variables)
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `APP_NAME` | `Anysol Suite` | Name shown in page titles |
-| `MAX_UPLOAD_MB` | `100` | Max total upload size per request |
+| `MAX_UPLOAD_MB` | `100` | Max total upload size per request (web.config allows up to 230 MB) |
 | `MAX_FILES` | `30` | Max files per request |
-| `MAX_RENDER_PAGES` | `300` | Max pages for PDF to JPG |
-| `MAX_CONCURRENT_JOBS` | `4` | Jobs processed at once per worker; extra requests wait |
-| `WEB_CONCURRENCY` | `2` | Uvicorn worker processes (roughly one per vCPU) |
-| `OFFICE_TIMEOUT_SECONDS` | `120` | Per-file limit for Office conversion |
-| `OCR_TIMEOUT_SECONDS` | `90` | Per-page limit for OCR |
+| `MAX_CONCURRENT_JOBS` | 2 × CPU cores | Jobs processed at once; extra requests wait |
 | `TEMP_DIR` | system temp | Where per-request folders are created |
 | `STALE_JOB_SECONDS` | `900` | Safety sweep removes leftover job folders older than this |
+| `TESSDATA_DIR` | `<app>/tessdata` | Tesseract language data |
 
 ## How files are handled
 
 1. Each request gets a fresh folder under `TEMP_DIR/anysol-jobs/`.
-2. Uploads are streamed to disk with a size cap, file types are checked by extension
+2. Uploads are streamed to disk with a size cap; file types are checked by extension
    and then by actually parsing the file.
 3. The result is streamed back and the whole folder is deleted right after the
    response is sent, or immediately if processing fails.
-4. A background sweep removes any folder older than 15 minutes, as a safety net if a
-   worker is killed mid-request.
+4. A background sweep removes any folder older than 15 minutes, as a safety net.
 
-Nothing is written anywhere else, so the app scales out horizontally with no shared
-storage and needs no sticky sessions.
+Nothing is written anywhere else, so the app scales out with no shared storage and
+needs no sticky sessions.
 
-## Deploy to Azure App Service
+## Deploy to Azure App Service (Windows)
 
-### Option A: container (recommended, includes Office/HTML to PDF and OCR)
+Pushing to `main` runs `.github/workflows/main_anysoltools.yml`:
 
-```bash
-RG=anysol-pdf-rg
-LOC=centralindia
-ACR=anysolpdfacr          # must be globally unique, lowercase
-PLAN=anysol-pdf-plan
-APP=anysol-pdf            # becomes https://anysol-pdf.azurewebsites.net
+1. **Build** on `windows-latest`: downloads the OCR language data, runs all tests
+   (including OCR), publishes the app and keeps only the Windows native libraries.
+2. **Deploy**: signs in to Azure with the federated credential, asks for a 64-bit
+   worker (skipped on Free/Shared plans), deploys to the `anysoltools` web app and
+   checks `/healthz`.
 
-az group create -n $RG -l $LOC
-az acr create -g $RG -n $ACR --sku Basic
-az acr build -r $ACR -t anysol-pdf:latest .        # builds in Azure, no local Docker needed
+Pull requests only build and test.
 
-az appservice plan create -g $RG -n $PLAN --is-linux --sku P1v3
-az webapp create -g $RG -p $PLAN -n $APP \
-  --container-image-name $ACR.azurecr.io/anysol-pdf:latest
-
-# let the web app pull from ACR with its managed identity
-az webapp identity assign -g $RG -n $APP
-PRINCIPAL=$(az webapp identity show -g $RG -n $APP --query principalId -o tsv)
-az role assignment create --assignee $PRINCIPAL --role AcrPull \
-  --scope $(az acr show -n $ACR --query id -o tsv)
-az webapp config set -g $RG -n $APP --generic-configurations '{"acrUseManagedIdentityCreds": true}'
-
-az webapp config appsettings set -g $RG -n $APP --settings \
-  WEBSITES_PORT=8000 MAX_UPLOAD_MB=100 WEB_CONCURRENCY=2
-az webapp config set -g $RG -n $APP --always-on true
-```
-
-To ship a new version: `az acr build -r $ACR -t anysol-pdf:latest .` then
-`az webapp restart -g $RG -n $APP`.
-
-### Option B: Python code deploy (no Docker, no Office/HTML to PDF, no OCR)
-
-```bash
-az webapp up -g anysol-pdf-rg -n anysol-pdf --runtime "PYTHON:3.13" --sku P1v3
-az webapp config set -g anysol-pdf-rg -n anysol-pdf --startup-file "./startup.sh"
-```
-
-Office to PDF, HTML to PDF and OCR hide themselves automatically because LibreOffice
-and Tesseract aren't present.
+The web app's runtime stack must be **.NET 10 (LTS)** on Windows. The build runs in
+either a 32-bit or a 64-bit worker; 64-bit (Basic plan or higher) gives large PDFs more
+memory.
 
 ### Azure notes
 
-- **Plan size:** P1v3 (2 vCPU, 8 GB) is a good start. Rendering and Office conversion
-  are CPU-heavy; scale out (more instances) rather than up as traffic grows. The app is
-  stateless, so autoscale rules on CPU work without extra setup. Turn off ARR affinity
-  (sticky sessions) since it isn't needed.
+- **Plan size:** B1/P0v3 works for light use; P1v3 (2 vCPU, 8 GB) is a good start for
+  real traffic. Rendering, OCR and compression are CPU-heavy; scale out rather than up.
+  The app is stateless, so autoscale on CPU works without extra setup. Turn off ARR
+  affinity (sticky sessions) since it isn't needed.
+- **Always On:** turn it on (Basic plan or higher) so the first request after a quiet
+  period isn't slow.
 - **Request timeout:** Azure's front end ends requests that run longer than about 230
-  seconds. Very large Office files or 300-page renders at 300 dpi can hit that; lower
-  `MAX_UPLOAD_MB` / `MAX_RENDER_PAGES` if needed.
-- **Temp storage:** files go to the container's local `/tmp`, not the shared `/home`
-  storage, so they never persist. Keep `WEBSITES_ENABLE_APP_SERVICE_STORAGE` unset or
-  `false`.
+  seconds. Very large renders at 300 dpi or long OCR jobs can hit that; lower
+  `MAX_UPLOAD_MB` if needed.
+- **Upload size:** IIS's limit is raised to 230 MB in `web.config`; the app's own limit
+  is `MAX_UPLOAD_MB`.
 - **Custom domain and HTTPS:** add it under *Custom domains*, then bind a free App
   Service managed certificate. Set *HTTPS Only* to On.
 - **Health check:** set *Health check path* to `/healthz`.
