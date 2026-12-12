@@ -1,7 +1,7 @@
 :root {
-  --brand: #0b6e79;
-  --brand-600: #095c66;
-  --brand-50: #e7f4f5;
+  --brand: #0d3582;
+  --brand-600: #0a2967;
+  --brand-50: #e8eef9;
   --accent: #f2994a;
   --ink: #14212e;
   --ink-2: #4a5866;
@@ -37,8 +37,7 @@ h1, h2 { line-height: 1.2; margin: 0; }
 .topbar { background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10; }
 .topbar-inner { display: flex; align-items: center; justify-content: space-between; height: 64px; gap: 16px; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); font-size: 1.15rem; }
-.brand-mark { color: var(--brand); width: 32px; height: 32px; display: inline-flex; }
-.brand-mark svg { width: 100%; height: 100%; }
+.brand-mark { width: auto; height: 32px; display: block; }
 .brand-text strong { color: var(--brand); }
 .topnav { display: flex; gap: 4px; overflow-x: auto; }
 .topnav a { text-decoration: none; color: var(--ink-2); padding: 8px 12px; border-radius: 8px; font-size: .92rem; white-space: nowrap; }
@@ -85,6 +84,7 @@ h1, h2 { line-height: 1.2; margin: 0; }
 .drop-title { font-size: 1.25rem; font-weight: 600; }
 .drop-sub { color: var(--ink-2); }
 .drop-accept { font-size: .85rem; margin-top: 8px; }
+.drop-help { font-size: .9rem; margin-top: 6px; color: var(--ink); max-width: 460px; text-align: center; }
 
 .config { display: grid; grid-template-columns: 1fr 360px; gap: 20px; align-items: start; }
 @media (max-width: 860px) { .config { grid-template-columns: 1fr; } }

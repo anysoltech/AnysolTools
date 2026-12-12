@@ -94,7 +94,7 @@ public static class Security
         return path;
     }
 
-    private static void AppendInfo(string path, List<(string Key, string Value)> values)
+    internal static void AppendInfo(string path, List<(string Key, string Value)> values)
     {
         var bytes = File.ReadAllBytes(path);
         var text = Encoding.Latin1.GetString(bytes);

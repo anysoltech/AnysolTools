@@ -32,6 +32,8 @@ public sealed class ToolDef
     public string? Ui { get; init; }
     public string? Mode { get; init; }
     public string Cta { get; init; } = "Process";
+    /// <summary>Optional hint shown under the upload area.</summary>
+    public string? Help { get; init; }
     public IReadOnlyList<ToolOption> Options { get; set; } = [];
     public required Func<ToolContext, string> Run { get; init; }
     public Func<bool>? Requires { get; init; }
@@ -155,8 +157,9 @@ public static partial class Pdf
     /// Draws on a page in the coordinate system a viewer shows: origin at the top-left of
     /// the visible (crop) area, y downwards, width/height as displayed, any /Rotate applied.
     /// </summary>
-    public static void DrawOnPage(PdfPage page, Action<XGraphics, double, double> draw)
+    public static void DrawOnPage(PdfPage page, Action<XGraphics, double, double> draw, AlphaImages? alpha = null)
     {
+        var before = alpha?.Snapshot(page);
         var media = page.MediaBoxReadOnly;
         var crop = page.EffectiveCropBoxReadOnly;
         var rot = ((page.Rotate % 360) + 360) % 360;
@@ -185,6 +188,7 @@ public static partial class Pdf
             draw(gfx, w, h);
         }
         page.Rotate = savedRotate;
+        if (alpha is not null) alpha.Apply(page, before!);
     }
 
     /// <summary>Converts a rectangle given in fractions of the displayed page
@@ -220,4 +224,83 @@ public static partial class Pdf
 
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex HexRx();
+}
+
+/// <summary>
+/// Images with transparency for drawing with XGraphics. PDFsharp embeds PNG colour data but drops
+/// the alpha channel (transparent areas turn black), so the alpha is attached afterwards as a soft mask.
+/// Pass the same instance to <see cref="Pdf.DrawOnPage"/>.
+/// </summary>
+public sealed class AlphaImages : IDisposable
+{
+    private readonly List<(XImage Image, int W, int H, byte[]? Alpha)> _items = [];
+    private readonly HashSet<PdfDictionary> _done = [];
+
+    /// <summary>Wraps a bitmap as an image PDFsharp can draw, keeping its transparency.</summary>
+    public XImage Add(SkiaSharp.SKBitmap bmp, byte[]? jpeg = null)
+    {
+        byte[]? alpha = null;
+        if (bmp.AlphaType != SkiaSharp.SKAlphaType.Opaque)
+        {
+            // alpha is the same whether colours are premultiplied or not
+            using var rgba = bmp.ColorType is SkiaSharp.SKColorType.Rgba8888 or SkiaSharp.SKColorType.Bgra8888
+                ? null : bmp.Copy(SkiaSharp.SKColorType.Rgba8888);
+            var px = (rgba ?? bmp).GetPixelSpan();
+            alpha = new byte[bmp.Width * bmp.Height];
+            var any = false;
+            for (var i = 0; i < alpha.Length; i++) { alpha[i] = px[i * 4 + 3]; any |= alpha[i] != 255; }
+            if (!any) alpha = null;
+        }
+        var data = jpeg ?? (alpha is null ? Render.Jpeg(bmp, 92) : Render.Encode(bmp, SkiaSharp.SKEncodedImageFormat.Png, 100));
+        var img = XImage.FromStream(new MemoryStream(data));
+        _items.Add((img, bmp.Width, bmp.Height, alpha));
+        return img;
+    }
+
+    internal HashSet<PdfItem> Snapshot(PdfPage page)
+    {
+        var set = new HashSet<PdfItem>(ReferenceEqualityComparer.Instance);
+        if (page.Elements.GetDictionary("/Resources")?.Elements.GetDictionary("/XObject") is { } xo)
+            foreach (var k in xo.Elements.Keys) if (xo.Elements[k] is { } v) set.Add(v is PdfSharp.Pdf.Advanced.PdfReference r ? r.Value : v);
+        return set;
+    }
+
+    internal void Apply(PdfPage page, HashSet<PdfItem> before)
+    {
+        if (page.Elements.GetDictionary("/Resources")?.Elements.GetDictionary("/XObject") is not { } xo) return;
+        var pending = _items.Where(i => i.Alpha is not null).ToList();
+        foreach (var k in xo.Elements.Keys.ToList())
+        {
+            if (xo.Elements.GetDictionary(k) is not { } img || before.Contains(img) || _done.Contains(img)) continue;
+            if (img.Elements.GetName("/Subtype") != "/Image" || img.Elements.ContainsKey("/SMask")) continue;
+            int w = img.Elements.GetInteger("/Width"), h = img.Elements.GetInteger("/Height");
+            var match = pending.FirstOrDefault(i => i.W == w && i.H == h);
+            if (match.Alpha is null) continue;
+            pending.Remove(match);
+            var doc = page.Owner;
+            var mask = new PdfDictionary(doc);
+            mask.Elements.SetName("/Type", "/XObject");
+            mask.Elements.SetName("/Subtype", "/Image");
+            mask.Elements.SetInteger("/Width", w);
+            mask.Elements.SetInteger("/Height", h);
+            mask.Elements.SetName("/ColorSpace", "/DeviceGray");
+            mask.Elements.SetInteger("/BitsPerComponent", 8);
+            using (var ms = new MemoryStream())
+            {
+                using (var z = new System.IO.Compression.ZLibStream(ms, System.IO.Compression.CompressionLevel.Optimal, leaveOpen: true))
+                    z.Write(match.Alpha);
+                mask.CreateStream(ms.ToArray());
+            }
+            mask.Elements.SetName("/Filter", "/FlateDecode");
+            doc.Internals.AddObject(mask);
+            img.Elements["/SMask"] = mask.Reference;
+            _done.Add(img);
+        }
+    }
+
+    public void Dispose()
+    {
+        foreach (var i in _items) i.Image.Dispose();
+        _items.Clear();
+    }
 }

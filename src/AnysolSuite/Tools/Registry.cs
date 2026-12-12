@@ -97,6 +97,15 @@ public static class Registry
                         C(("no", "Normal"), ("yes", "Reversed (back sides scanned last-to-first)"))),
                 ] },
 
+            new() { Id = "remove-blank", Name = "Remove Blank Pages", Group = "Organize", Icon = "blank", Run = Extras.RemoveBlank,
+                Desc = "Find and delete empty pages, such as blank backs from double-sided scans.",
+                Accept = Pdf, Cta = "Remove blank pages", Options =
+                [
+                    Opt("sensitivity", "Treat as blank", "select", "normal", C(
+                        ("strict", "Only completely empty pages"), ("normal", "Nearly empty pages (recommended)"),
+                        ("loose", "Pages with specks or scanner noise"))),
+                ] },
+
             // ---------------- Optimize
             new() { Id = "compress", Name = "Compress PDF", Group = "Optimize", Icon = "compress", Run = Optimize.Compress,
                 Desc = "Shrink PDF file size by optimizing images and internal structure.",
@@ -210,6 +219,13 @@ public static class Registry
             new() { Id = "extract-images", Name = "Extract Images", Group = "Convert from PDF", Icon = "images", Run = Converters.ExtractImages,
                 Desc = "Save every picture embedded in a PDF at its original quality.",
                 Accept = Pdf, Cta = "Extract images", Options = [Opt("min_size", "Skip images smaller than (px)", "number", "50")] },
+            new() { Id = "pdf-to-tiff", Name = "PDF to TIFF", Group = "Convert from PDF", Icon = "tiff", Run = Extras.PdfToTiff,
+                Desc = "Turn a PDF into one multi-page TIFF, for archives, fax and document systems.",
+                Accept = Pdf, Cta = "Convert to TIFF", Options =
+                [
+                    Opt("color", "Colour", "select", "color", C(("color", "Colour"), ("gray", "Grayscale"), ("bw", "Black & white (fax, smallest)"))),
+                    Opt("dpi", "Resolution", "select", "200", C(("150", "150 dpi"), ("200", "200 dpi"), ("300", "300 dpi"))),
+                ] },
 
             // ---------------- Edit
             new() { Id = "page-numbers", Name = "Add Page Numbers", Group = "Edit & Sign", Icon = "numbers", Run = Edit.PageNumbers,
@@ -236,6 +252,20 @@ public static class Registry
                     Opt("angle", "Angle", "select", "45", C(("0", "Horizontal"), ("45", "Diagonal"), ("90", "Vertical"))),
                 ] },
 
+            new() { Id = "stamp-image", Name = "Add Logo to PDF", Group = "Edit & Sign", Icon = "logo", Run = Extras.StampImage,
+                Desc = "Stamp your logo, seal or any image on every page, with the position and transparency you want.",
+                Accept = [".pdf", ".png", ".jpg", ".jpeg", ".webp"], Multiple = true, Cta = "Add logo", Options =
+                [
+                    Opt("position", "Position", "select", "center", C(
+                        ("center", "Center"), ("top-left", "Top left"), ("top-center", "Top center"), ("top-right", "Top right"),
+                        ("bottom-left", "Bottom left"), ("bottom-center", "Bottom center"), ("bottom-right", "Bottom right"))),
+                    Opt("size", "Width (% of page)", "number", "25"),
+                    Opt("opacity", "Opacity", "select", "0.5",
+                        C(("0.15", "Faint"), ("0.3", "Light"), ("0.5", "Medium"), ("1", "Solid"))),
+                    Opt("pages", "Pages", def: "all"),
+                ],
+                Help = "Add one PDF and one image (PNG with a transparent background works best)." },
+
             // ---------------- Security
             new() { Id = "protect", Name = "Protect PDF", Group = "Security", Icon = "lock", Run = Security.Protect,
                 Desc = "Add a password with strong AES-256 encryption.",
@@ -249,6 +279,32 @@ public static class Registry
                 [
                     Opt("title", "Title"), Opt("author", "Author"), Opt("subject", "Subject"),
                     Opt("keywords", "Keywords"), Opt("creator", "Creator"), Opt("producer", "Producer"),
+                ] },
+
+            new() { Id = "redact", Name = "Redact PDF", Group = "Security", Icon = "redact", Run = Extras.Redact,
+                Desc = "Permanently black out names, numbers or emails. The hidden text is removed, not just covered.",
+                Accept = Pdf, Cta = "Redact PDF", Options =
+                [
+                    Opt("terms", "Words to redact", help: "Separate with commas, e.g. John Smith, ACME Ltd"),
+                    Opt("emails", "Email addresses", "select", "no", C(("no", "Keep"), ("yes", "Redact all"))),
+                    Opt("numbers", "Phone and account numbers", "select", "no", C(("no", "Keep"), ("yes", "Redact all (7+ digits)"))),
+                    Opt("match_case", "Match case", "select", "no", C(("no", "No"), ("yes", "Yes"))),
+                    Opt("color", "Box colour", "select", "black", C(("black", "Black"), ("white", "White"))),
+                ] },
+            new() { Id = "compare", Name = "Compare PDF", Group = "Security", Icon = "compare", Run = Extras.Compare,
+                Desc = "Spot every difference between two versions of a document, highlighted page by page.",
+                Accept = Pdf, Multiple = true, Sortable = true, Cta = "Compare PDFs",
+                Help = "Add the original first, then the changed version." },
+            new() { Id = "sanitize", Name = "Remove Hidden Data", Group = "Security", Icon = "shield", Run = Extras.Sanitize,
+                Desc = "Strip metadata, scripts, attachments and comments before you share a PDF.",
+                Accept = Pdf, Cta = "Clean PDF", Options =
+                [
+                    Opt("metadata", "Metadata (author, software, XMP)", "select", "yes", C(("yes", "Remove"), ("no", "Keep"))),
+                    Opt("scripts", "JavaScript and actions", "select", "yes", C(("yes", "Remove"), ("no", "Keep"))),
+                    Opt("attachments", "Attached files", "select", "yes", C(("yes", "Remove"), ("no", "Keep"))),
+                    Opt("annotations", "Comments and markup", "select", "comments", C(
+                        ("keep", "Keep"), ("comments", "Remove comments (keep links and form fields)"),
+                        ("all", "Remove comments and links (keep form fields)"))),
                 ] },
 
             // ---------------- Images
@@ -274,16 +330,44 @@ public static class Registry
                 [
                     Opt("to", "Convert to", "select", "jpg", C(("jpg", "JPG"), ("png", "PNG"), ("webp", "WebP"))),
                 ] },
+            new() { Id = "rotate-image", Name = "Rotate Image", Group = "Images", Icon = "rotate", Run = Extras.RotateImage,
+                Desc = "Turn images by 90 or 180 degrees, or flip them like a mirror.",
+                Accept = ImageTypes, Multiple = true, Cta = "Rotate images", Options =
+                [
+                    Opt("angle", "Rotate by", "select", "90",
+                        C(("0", "Don't rotate"), ("90", "90° clockwise"), ("180", "180°"), ("270", "90° counter-clockwise"))),
+                    Opt("flip", "Flip", "select", "none", C(("none", "No flip"), ("horizontal", "Mirror left-right"), ("vertical", "Upside-down mirror"))),
+                ] },
+            new() { Id = "watermark-image", Name = "Watermark Image", Group = "Images", Icon = "stamp", Run = Extras.WatermarkImage,
+                Desc = "Protect your photos with a text watermark, once or tiled across the picture.",
+                Accept = ImageTypes, Multiple = true, Cta = "Add watermark", Options =
+                [
+                    Opt("text", "Watermark text", def: "© Anysol Technologies"),
+                    Opt("layout", "Placement", "select", "center", C(
+                        ("center", "Center"), ("diagonal", "Diagonal"), ("tile", "Tiled across the image"), ("bottom-right", "Bottom right corner"))),
+                    Opt("color", "Color", "color", "#ffffff"),
+                    Opt("opacity", "Opacity", "select", "0.35", C(("0.15", "Faint"), ("0.35", "Light"), ("0.6", "Medium"), ("0.9", "Strong"))),
+                    Opt("size", "Text size (% of image)", "number", "8"),
+                ] },
+            new() { Id = "image-to-text", Name = "Image to Text", Group = "Images", Icon = "ocr", Run = Extras.ImageToText, Requires = Optimize.OcrAvailable,
+                Desc = "Copy the text out of photos, screenshots and scans with OCR.",
+                Accept = ImageTypes, Multiple = true, Cta = "Extract text" },
         };
-        var ocr = tools.First(t => t.Id == "ocr");
         var langs = Optimize.OcrLanguages();
         if (langs.Count > 0)
-            ocr.Options =
+        {
+            tools.First(t => t.Id == "image-to-text").Options =
+            [
+                Opt("lang", "Text language", "select", langs.Contains("eng") ? "eng" : langs[0],
+                    langs.Select(l => new Choice(l, Optimize.LangNames.GetValueOrDefault(l, l))).ToArray()),
+            ];
+            tools.First(t => t.Id == "ocr").Options =
             [
                 Opt("lang", "Document language", "select", langs.Contains("eng") ? "eng" : langs[0],
                     langs.Select(l => new Choice(l, Optimize.LangNames.GetValueOrDefault(l, l))).ToArray()),
                 Opt("dpi", "Scan quality", "select", "300", C(("200", "Fast"), ("300", "Accurate"))),
             ];
+        }
         return tools;
     }
 
@@ -309,6 +393,7 @@ public static class Registry
         if (t.Sortable) d["sortable"] = true;
         if (t.Ui is not null) d["ui"] = t.Ui;
         if (t.Mode is not null) d["mode"] = t.Mode;
+        if (t.Help is not null) d["help"] = t.Help;
         return d;
     }).ToList();
 }

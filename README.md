@@ -7,18 +7,18 @@ temporary folder that is deleted as soon as the result has been sent back.
 Built with **ASP.NET Core on .NET 10 (LTS)** and deployed to a **Windows Azure App
 Service** (`anysoltools`).
 
-## Tools (36)
+## Tools (45)
 
 | Group | Tools |
 |---|---|
-| Edit & Sign | Edit PDF (text, images, rectangles, ellipses, highlight, whiteout, freehand), Sign PDF (draw / type / upload), Fill PDF Form, Header & Footer (with Bates numbering), Add Page Numbers, Watermark |
-| Organize | Merge, Split (ranges, every page, every N pages, bookmarks, file size), Organize Pages (visual thumbnails across several PDFs), Reorder Pages, Remove Pages, Rotate, Alternate & Mix |
+| Edit & Sign | Edit PDF (text, images, rectangles, ellipses, highlight, whiteout, freehand), Sign PDF (draw / type / upload), Fill PDF Form, Header & Footer (with Bates numbering), Add Page Numbers, Watermark, Add Logo to PDF (image stamp with transparency) |
+| Organize | Merge, Split (ranges, every page, every N pages, bookmarks, file size), Organize Pages (visual thumbnails across several PDFs), Reorder Pages, Remove Pages, Remove Blank Pages, Rotate, Alternate & Mix |
 | Optimize | Compress, OCR (searchable scans), Grayscale, Flatten, Repair |
 | Page Layout | Crop (automatic or by margins), Resize Pages, Pages per Sheet (2/4/6/9-up), Split Pages in Half |
-| Convert from PDF | PDF to Word, PDF to Excel, PDF to PowerPoint, PDF to JPG/PNG, PDF to Text, Make PDF Look Scanned, Extract Images |
+| Convert from PDF | PDF to Word, PDF to Excel, PDF to PowerPoint, PDF to JPG/PNG, PDF to Text, PDF to TIFF (multi-page, colour / gray / fax G4), Make PDF Look Scanned, Extract Images |
 | Convert to PDF | JPG (and PNG, WebP, BMP, GIF, TIFF) to PDF |
-| Security | Protect (AES-256), Unlock, Edit Metadata |
-| Images | Compress Image, Resize Image, Convert Image (JPG / PNG / WebP) |
+| Security | Protect (AES-256), Unlock, Edit Metadata, Redact (true redaction of words, emails, numbers), Compare PDF (visual diff), Remove Hidden Data (metadata, scripts, attachments, comments) |
+| Images | Compress Image, Resize Image, Convert Image (JPG / PNG / WebP), Rotate / Flip Image, Watermark Image, Image to Text (OCR) |
 
 Office to PDF and HTML to PDF are not offered: they need LibreOffice, which can't run
 on a Windows App Service.
@@ -49,7 +49,7 @@ Notes on behaviour:
 | [Tabula](https://github.com/BobLd/tabula-sharp) | Table detection (PDF to Excel / Word) | MIT |
 | [Open XML SDK](https://github.com/dotnet/Open-XML-SDK), [ClosedXML](https://github.com/ClosedXML/ClosedXML) | Word, PowerPoint and Excel output | MIT |
 | [Tesseract](https://github.com/charlesw/tesseract) + tessdata_fast | OCR (Windows x86/x64) | Apache-2.0 |
-| [LibTiff.Net](https://github.com/BitMiracle/libtiff.net) | Reading TIFF images | BSD |
+| [LibTiff.Net](https://github.com/BitMiracle/libtiff.net) | Reading and writing TIFF | BSD |
 | Liberation fonts | Text drawn into PDFs | SIL OFL 1.1 |
 | [pdf.js](https://mozilla.github.io/pdf.js/) | Page previews in the editor and organizer | Apache-2.0 |
 
