@@ -1,53 +1,79 @@
-# Docs for the Azure Web Apps Deploy action: https://github.com/Azure/webapps-deploy
-# More GitHub Actions for Azure: https://github.com/Azure/actions
+# Build and deploy Anysol Suite (Python / FastAPI) to the Azure Web App "anysoltools".
+# The web app must be a *Linux* App Service with the Python 3.13 runtime.
+# Docs: https://github.com/Azure/webapps-deploy
 
-name: Build and deploy ASP.Net Core app to Azure Web App - anysoltools
+name: Build and deploy Python app to Azure Web App - anysoltools
 
 on:
   push:
     branches:
       - 'main'
+  pull_request:
   workflow_dispatch:
+
+env:
+  PYTHON_VERSION: '3.13'
+  AZURE_WEBAPP_NAME: 'anysoltools'
 
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     permissions:
-      contents: read #This is required for actions/checkout
+      contents: read
 
     steps:
-      - uses: actions/checkout@v4
+      # This repository uses SHA-256 object IDs, which actions/checkout can't fetch
+      # by commit yet, so clone the branch with plain git instead.
+      - name: Check out code
+        run: |
+          BRANCH="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
+          git clone --depth 1 --branch "$BRANCH" \
+            "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" .
 
-      - name: Set up .NET Core
-        uses: actions/setup-dotnet@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          dotnet-version: '10.x'
+          python-version: ${{ env.PYTHON_VERSION }}
 
-      - name: Build with dotnet
-        run: dotnet build --configuration Release
+      - name: Install dependencies and run tests
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+          python -m pytest -q
 
-      - name: dotnet publish
-        run: dotnet publish -c Release -o "${{env.DOTNET_ROOT}}/myapp"
+      - name: Package app with its dependencies
+        run: |
+          mkdir -p dist
+          pip install --target dist/.deps -r requirements.txt
+          cp -r app requirements.txt startup.sh dist/
+          find dist -name '__pycache__' -type d -prune -exec rm -rf {} +
+          chmod +x dist/startup.sh
+          cd dist && zip -qr ../release.zip .
 
       - name: Upload artifact for deployment job
         uses: actions/upload-artifact@v4
         with:
-          name: .net-app
-          path: ${{env.DOTNET_ROOT}}/myapp
+          name: python-app
+          path: release.zip
 
   deploy:
-    runs-on: windows-latest
+    # Pull requests only build and test; deploying happens on main.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
     needs: build
+    environment:
+      name: 'Production'
+      url: ${{ steps.deploy-to-webapp.outputs.webapp-url }}
     permissions:
-      id-token: write #This is required for requesting the JWT
-      contents: read #This is required for actions/checkout
+      id-token: write
+      contents: read
 
     steps:
       - name: Download artifact from build job
         uses: actions/download-artifact@v4
         with:
-          name: .net-app
-      
+          name: python-app
+
       - name: Login to Azure
         uses: azure/login@v2
         with:
@@ -55,11 +81,24 @@ jobs:
           tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_ABE958F4CDF14305BF6405F32F41B5B5 }}
           subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_17F2649EDF374D00B9F575E6129C5614 }}
 
+      - name: Configure web app (startup command, no remote build)
+        run: |
+          RG=$(az webapp list --query "[?name=='${AZURE_WEBAPP_NAME}'].resourceGroup | [0]" -o tsv)
+          KIND=$(az webapp show -g "$RG" -n "$AZURE_WEBAPP_NAME" --query kind -o tsv)
+          echo "Web app kind: $KIND"
+          case "$KIND" in
+            *linux*) ;;
+            *) echo "::error::Web app '$AZURE_WEBAPP_NAME' is not a Linux App Service. Python apps need a Linux web app with the Python ${PYTHON_VERSION} runtime."; exit 1 ;;
+          esac
+          az webapp config set -g "$RG" -n "$AZURE_WEBAPP_NAME" \
+            --startup-file "bash startup.sh" --linux-fx-version "PYTHON|${PYTHON_VERSION}" >/dev/null
+          az webapp config appsettings set -g "$RG" -n "$AZURE_WEBAPP_NAME" \
+            --settings SCM_DO_BUILD_DURING_DEPLOYMENT=false WEBSITES_PORT=8000 >/dev/null
+
       - name: Deploy to Azure Web App
         id: deploy-to-webapp
         uses: azure/webapps-deploy@v3
         with:
-          app-name: 'anysoltools'
+          app-name: ${{ env.AZURE_WEBAPP_NAME }}
           slot-name: 'Production'
-          package: .
-          
+          package: release.zip
