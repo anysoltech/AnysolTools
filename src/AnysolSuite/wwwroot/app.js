@@ -38,6 +38,12 @@
     code: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/>',
     scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M3 12h18"/>',
     tag: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+    compare: '<rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="16" rx="1.5"/><path d="M6 9h2M6 13h2M16 9h2M16 13h2" />',
+    redact: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><rect x="8" y="11" width="8" height="3" fill="currentColor"/><path d="M8 17h5"/>',
+    shield: '<path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/>',
+    blank: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9.5 12.5l5 5M14.5 12.5l-5 5"/>',
+    logo: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 10.5l3.5 6h-7z"/>',
+    tiff: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 3v18M16 3v18M5 9h14M5 15h14" opacity=".55"/>',
   };
   const GROUP_COLOR = {
     "Edit & Sign": "var(--g-edit)", Organize: "var(--g-organize)", Optimize: "var(--g-optimize)",
@@ -138,6 +144,9 @@
     $(".drop-title", root).textContent = tool.multiple ? "Choose files" : "Choose a file";
     $(".drop-sub", root).textContent = tool.multiple ? "or drop them here" : "or drop it here";
     $(".drop-accept", root).textContent = `${tool.accept.map((a) => a.slice(1).toUpperCase()).join(", ")} · up to ${CONFIG.max_upload_mb} MB`;
+    const help = $(".drop-help", root);
+    help.textContent = tool.help || "";
+    help.hidden = !tool.help;
     $(".sort-hint", root).hidden = !tool.sortable;
     $(".add-more", root).hidden = !tool.multiple;
     $(".run", root).textContent = tool.cta || "Process";

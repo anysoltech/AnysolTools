@@ -6,6 +6,7 @@
 *.xlsx binary
 *.ttf binary
 *.png binary
+*.ico binary
 *.jpg binary
 *.wasm binary
 *.bcmap binary

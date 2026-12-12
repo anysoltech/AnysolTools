@@ -154,20 +154,16 @@ public static partial class Edit
             .Select(it => (Page: (int)N(it, "page", -1), It: it))
             .Where(x => x.Page >= 0 && x.Page < doc.PageCount)
             .GroupBy(x => x.Page);
-        var images = new List<XImage>();
-        try
-        {
-            foreach (var group in byPage)
-                Pdf.DrawOnPage(doc.Pages[group.Key], (g, W, H) =>
-                {
-                    foreach (var (_, it) in group) DrawItem(g, it, W, H, images);
-                });
-            return Pdf.Save(doc, c.Out($"{Pdf.Stem(c.First)}_edited.pdf"));
-        }
-        finally { images.ForEach(i => i.Dispose()); }
+        using var images = new AlphaImages();
+        foreach (var group in byPage)
+            Pdf.DrawOnPage(doc.Pages[group.Key], (g, W, H) =>
+            {
+                foreach (var (_, it) in group) DrawItem(g, it, W, H, images);
+            }, images);
+        return Pdf.Save(doc, c.Out($"{Pdf.Stem(c.First)}_edited.pdf"));
     }
 
-    private static void DrawItem(XGraphics g, JsonElement it, double W, double H, List<XImage> images)
+    private static void DrawItem(XGraphics g, JsonElement it, double W, double H, AlphaImages images)
     {
         var x = N(it, "x", 0, -1, 2) * W;
         var y = N(it, "y", 0, -1, 2) * H;
@@ -235,8 +231,7 @@ public static partial class Edit
             }
             case "image":
             {
-                var img = DecodeDataUrl(S(it, "src"));
-                images.Add(img);
+                var img = DecodeDataUrl(S(it, "src"), images);
                 g.DrawImage(img, new XRect(x, y, bw, bh));
                 break;
             }
@@ -244,7 +239,7 @@ public static partial class Edit
     }
 
     /// <summary>Decodes a data: URL from the editor (png, jpeg or webp) into an image PDFsharp can embed.</summary>
-    private static XImage DecodeDataUrl(string? s)
+    private static XImage DecodeDataUrl(string? s, AlphaImages images)
     {
         var m = DataUrlRx().Match(s ?? "");
         if (!m.Success) throw new ToolException("An image in your edits couldn't be read.");
@@ -253,10 +248,9 @@ public static partial class Edit
         catch (FormatException) { throw new ToolException("An image in your edits couldn't be read."); }
         if (raw.Length > 15 * 1024 * 1024) throw new ToolException("An image in your edits is too large.");
         using var bmp = SKBitmap.Decode(raw) ?? throw new ToolException("An image in your edits couldn't be read.");
-        // Re-encode: JPEG stays JPEG (small), anything else becomes PNG so transparency is kept.
+        // JPEG stays JPEG (small); anything else keeps its transparency as a soft mask.
         var isJpeg = m.Groups[1].Value is "jpeg" or "jpg";
-        var bytes = isJpeg ? raw : Render.Encode(bmp, SKEncodedImageFormat.Png, 100);
-        return XImage.FromStream(new MemoryStream(bytes));
+        return images.Add(bmp, isJpeg ? raw : null);
     }
 
     [GeneratedRegex(@"^data:image/(png|jpeg|jpg|webp);base64,(.+)$", RegexOptions.Singleline)]
