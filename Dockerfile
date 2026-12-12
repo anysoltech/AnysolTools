@@ -2,8 +2,10 @@
 ARG BASE_IMAGE=python:3.13-slim
 FROM ${BASE_IMAGE}
 
-# Set INSTALL_OFFICE=false for a much smaller image without Office-to-PDF.
+# Set INSTALL_OFFICE=false for a much smaller image without Office/HTML to PDF.
 ARG INSTALL_OFFICE=true
+# OCR languages (Tesseract codes). Set to "" to leave OCR out.
+ARG OCR_LANGS="eng hin tel tam kan mar ben fra deu spa ara"
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -16,6 +18,11 @@ RUN if [ "$INSTALL_OFFICE" = "true" ]; then \
       apt-get update && apt-get install -y --no-install-recommends \
         libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui \
         fonts-dejavu fonts-liberation fonts-noto-core \
+      && rm -rf /var/lib/apt/lists/*; \
+    fi
+RUN if [ -n "$OCR_LANGS" ]; then \
+      apt-get update && apt-get install -y --no-install-recommends tesseract-ocr \
+        $(for l in $OCR_LANGS; do printf 'tesseract-ocr-%s ' "$(echo $l | tr _ -)"; done) \
       && rm -rf /var/lib/apt/lists/*; \
     fi
 

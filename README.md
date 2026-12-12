@@ -4,28 +4,46 @@ PDF and image tools in the browser, built by **Anysol Technologies**. Stateless:
 database, no accounts, no stored files. Each upload is processed in its own
 temporary folder that is deleted as soon as the result has been sent back.
 
-## Tools
+## Tools (37)
 
 | Group | Tools |
 |---|---|
-| Organize | Merge PDF, Split PDF, Reorder Pages, Remove Pages, Rotate PDF |
-| Optimize | Compress PDF |
-| Convert | PDF to JPG/PNG, JPG (and PNG, WebP, BMP, GIF, TIFF) to PDF, Office to PDF, PDF to Text |
-| Edit | Add Page Numbers, Watermark PDF |
-| Security | Protect PDF (AES-256), Unlock PDF |
+| Edit & Sign | Edit PDF (text, images, rectangles, ellipses, highlight, whiteout, freehand), Sign PDF (draw / type / upload), Fill PDF Form, Header & Footer (with Bates numbering), Add Page Numbers, Watermark |
+| Organize | Merge, Split (ranges, every page, every N pages, bookmarks, file size), Organize Pages (visual thumbnails across several PDFs), Reorder Pages, Remove Pages, Rotate, Alternate & Mix |
+| Optimize | Compress, OCR (searchable scans), Grayscale, Flatten, Repair |
+| Page Layout | Crop (automatic or by margins), Resize Pages, Pages per Sheet (2/4/6/9-up), Split Pages in Half |
+| Convert from PDF | PDF to Word, PDF to Excel, PDF to PowerPoint, PDF to JPG/PNG, PDF to Text, Extract Images |
+| Convert to PDF | JPG (and PNG, WebP, BMP, GIF, TIFF) to PDF, Office to PDF, HTML to PDF |
+| Security | Protect (AES-256), Unlock, Edit Metadata |
 | Images | Compress Image, Resize Image, Convert Image (JPG / PNG / WebP) |
 
-Office to PDF (Word, Excel, PowerPoint, OpenDocument, RTF, CSV, TXT) uses LibreOffice.
-It appears only when LibreOffice is installed, which the Docker image does by default.
+Office and HTML to PDF use LibreOffice; OCR uses Tesseract. Each of those tools only
+appears when its program is installed, which the Docker image does by default.
+
+Notes on behaviour:
+
+- **Whiteout** covers content visually; the text underneath is still in the file. It is
+  not redaction.
+- **PDF to Word** rebuilds the document as flowing, editable text (headings, paragraphs,
+  tables and pictures). Complex magazine-style layouts won't be pixel-identical.
+- **PDF to PowerPoint** puts each page on a slide as an image.
+- **OCR** keeps the original page and adds an invisible text layer, so the file looks the
+  same but becomes searchable and selectable.
 
 ## Stack
 
 - **Python 3.13 + FastAPI**, served by Uvicorn.
-- **pypdf** (merge/split/rotate/reorder/overlays), **pikepdf** (compression, encryption),
-  **pypdfium2** (rendering pages to images), **Pillow** (images), **reportlab**
-  (page numbers, watermarks, image-to-PDF), **LibreOffice** headless (Office to PDF).
+- **pypdf** (merge/split/rotate/layout/overlays/forms), **pikepdf** (compression,
+  encryption, grayscale, flatten, repair, image extraction), **pypdfium2** (rendering),
+  **Pillow** (images), **reportlab** (drawing text, shapes and signatures),
+  **pdfplumber** (text and table extraction), **python-docx**, **openpyxl**,
+  **python-pptx** (Office output), **LibreOffice** headless (Office/HTML to PDF),
+  **Tesseract** (OCR).
 - Front end: plain HTML, CSS and JavaScript in `app/static/` (no build step). It draws
-  itself from `/api/config`, so a new tool only needs an entry in `app/tools.py`.
+  itself from `/api/config`, so a simple tool only needs an entry in `app/tools.py`.
+  The editor, signer and page organizer (`app/static/ui/`) use **pdf.js** (Apache-2.0,
+  vendored in `app/static/vendor/pdfjs/`) to show pages in the browser; the edits are
+  applied to the real PDF on the server.
 
 All libraries are permissively licensed (BSD / MIT / MPL / Apache), so the app can be
 used commercially without AGPL obligations.
@@ -36,9 +54,11 @@ used commercially without AGPL obligations.
 app/
   main.py        HTTP API, upload limits, temp-folder lifecycle, static site
   tools.py       Tool registry (names, descriptions, options shown in the UI)
-  processing.py  The actual PDF / image / Office processing
+  processing.py  Core PDF / image / Office processing
+  extra.py       Layout, clean-up, Office output, OCR, forms, editor and organizer
   static/        index.html, styles.css, app.js, favicon.svg
-tests/test_api.py  End-to-end tests for every tool
+  static/ui/     editor.mjs (edit & sign), organizer.mjs, pdf.mjs (pdf.js loader)
+tests/           End-to-end tests for every tool (test_api.py, test_extra.py)
 Dockerfile, startup.sh
 ```
 
@@ -51,14 +71,17 @@ pip install -r requirements.txt
 ```
 
 Tests: `pip install -r requirements-dev.txt && python -m pytest -q`
+(Office, HTML and OCR tests are skipped when LibreOffice or Tesseract isn't installed.)
 
 With Docker:
 
 ```bash
 docker build -t anysol-pdf .
 docker run -p 8000:8000 anysol-pdf
-# smaller image without Office to PDF:
-docker build --build-arg INSTALL_OFFICE=false -t anysol-pdf:lite .
+# smaller image without Office/HTML to PDF and OCR:
+docker build --build-arg INSTALL_OFFICE=false --build-arg OCR_LANGS="" -t anysol-pdf:lite .
+# choose OCR languages (Tesseract codes):
+docker build --build-arg OCR_LANGS="eng hin tel" -t anysol-pdf .
 ```
 
 ## Configuration (environment variables / Azure App Settings)
@@ -72,6 +95,7 @@ docker build --build-arg INSTALL_OFFICE=false -t anysol-pdf:lite .
 | `MAX_CONCURRENT_JOBS` | `4` | Jobs processed at once per worker; extra requests wait |
 | `WEB_CONCURRENCY` | `2` | Uvicorn worker processes (roughly one per vCPU) |
 | `OFFICE_TIMEOUT_SECONDS` | `120` | Per-file limit for Office conversion |
+| `OCR_TIMEOUT_SECONDS` | `90` | Per-page limit for OCR |
 | `TEMP_DIR` | system temp | Where per-request folders are created |
 | `STALE_JOB_SECONDS` | `900` | Safety sweep removes leftover job folders older than this |
 
@@ -90,7 +114,7 @@ storage and needs no sticky sessions.
 
 ## Deploy to Azure App Service
 
-### Option A: container (recommended, includes Office to PDF)
+### Option A: container (recommended, includes Office/HTML to PDF and OCR)
 
 ```bash
 RG=anysol-pdf-rg
@@ -122,14 +146,15 @@ az webapp config set -g $RG -n $APP --always-on true
 To ship a new version: `az acr build -r $ACR -t anysol-pdf:latest .` then
 `az webapp restart -g $RG -n $APP`.
 
-### Option B: Python code deploy (no Docker, no Office to PDF)
+### Option B: Python code deploy (no Docker, no Office/HTML to PDF, no OCR)
 
 ```bash
 az webapp up -g anysol-pdf-rg -n anysol-pdf --runtime "PYTHON:3.13" --sku P1v3
 az webapp config set -g anysol-pdf-rg -n anysol-pdf --startup-file "./startup.sh"
 ```
 
-The Office to PDF tool hides itself automatically because LibreOffice isn't present.
+Office to PDF, HTML to PDF and OCR hide themselves automatically because LibreOffice
+and Tesseract aren't present.
 
 ### Azure notes
 

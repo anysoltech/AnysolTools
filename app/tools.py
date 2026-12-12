@@ -1,11 +1,14 @@
 """Tool registry: one entry per tool. The front end renders itself from this
 list (served at /api/tools), so adding a tool here is enough to show it."""
+from . import extra as x
 from . import processing as p
 
 PDF = [".pdf"]
 IMAGES = [".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".tif", ".tiff"]
 OFFICE = [".doc", ".docx", ".odt", ".rtf", ".txt", ".xls", ".xlsx", ".ods", ".csv",
           ".ppt", ".pptx", ".odp"]
+HTML = [".html", ".htm"]
+SIZE_CHOICES = [("a4", "A4"), ("letter", "US Letter"), ("legal", "US Legal"), ("a3", "A3"), ("a5", "A5")]
 
 
 def opt(name, label, kind="text", default="", choices=None, help="", show_if=None):
@@ -19,20 +22,155 @@ def opt(name, label, kind="text", default="", choices=None, help="", show_if=Non
     return o
 
 
+EDIT_SIGN = [
+    dict(id="edit", name="Edit PDF", group="Edit & Sign", icon="edit", fn=x.edit_pdf, ui="editor",
+         desc="Add text, images, shapes, highlights and whiteout directly on your pages.",
+         accept=PDF, options=[], cta="Save changes"),
+    dict(id="sign", name="Sign PDF", group="Edit & Sign", icon="sign", fn=x.edit_pdf, ui="editor",
+         desc="Draw, type or upload your signature and place it anywhere on the document.",
+         accept=PDF, options=[], cta="Save signed PDF", mode="sign"),
+    dict(id="fill-form", name="Fill PDF Form", group="Edit & Sign", icon="form", fn=x.fill_form, ui="form",
+         desc="Fill in the fields of a PDF form and optionally lock the answers in.",
+         accept=PDF, options=[
+             opt("flatten_after", "After filling", "select", "no",
+                 [("no", "Keep fields editable"), ("yes", "Flatten (lock answers)")]),
+         ], cta="Save filled form"),
+    dict(id="header-footer", name="Header & Footer", group="Edit & Sign", icon="header", fn=x.header_footer,
+         desc="Add headers and footers with page numbers, dates, file name or Bates numbers.",
+         accept=PDF, options=[
+             opt("header_left", "Header left", "text", ""),
+             opt("header_center", "Header center", "text", ""),
+             opt("header_right", "Header right", "text", "{date}"),
+             opt("footer_left", "Footer left", "text", "{filename}"),
+             opt("footer_center", "Footer center", "text", ""),
+             opt("footer_right", "Footer right", "text", "Page {n} of {total}",
+                 help="Placeholders: {n} {total} {date} {filename} {bates}"),
+             opt("bates_prefix", "Bates prefix", "text", "", help="Used by {bates}, e.g. ANY-000001"),
+             opt("bates_start", "Bates start number", "number", "1"),
+             opt("font_size", "Font size", "number", "10"),
+             opt("color", "Color", "color", "#333333"),
+             opt("pages", "Pages", "text", "all"),
+         ], cta="Add header & footer"),
+]
+
+ORGANIZE_MORE = [
+    dict(id="organize", name="Organize Pages", group="Organize", icon="grid", fn=x.organize, ui="organizer",
+         desc="See every page as a thumbnail: drag to reorder, rotate, delete or add blank pages, across several PDFs.",
+         accept=PDF, multiple=True, options=[], cta="Save PDF"),
+    dict(id="alternate-mix", name="Alternate & Mix", group="Organize", icon="mix", fn=x.alternate_mix,
+         desc="Interleave pages from two or more PDFs, such as separately scanned front and back sides.",
+         accept=PDF, multiple=True, sortable=True, options=[
+             opt("reverse_second", "Second file order", "select", "no",
+                 [("no", "Normal"), ("yes", "Reversed (back sides scanned last-to-first)")]),
+         ], cta="Mix PDFs"),
+]
+
+OPTIMIZE_MORE = [
+    dict(id="ocr", name="OCR PDF", group="Optimize", icon="ocr", fn=x.ocr, requires=x.ocr_available,
+         desc="Make scanned PDFs searchable and selectable by recognizing the text.",
+         accept=PDF, options=[], cta="Make searchable"),
+    dict(id="grayscale", name="Grayscale PDF", group="Optimize", icon="contrast", fn=x.grayscale,
+         desc="Convert text, graphics and images to black and white for cheaper printing.",
+         accept=PDF, options=[], cta="Convert to grayscale"),
+    dict(id="flatten", name="Flatten PDF", group="Optimize", icon="layers", fn=x.flatten,
+         desc="Merge form fields, comments and annotations into the page so they can't be changed.",
+         accept=PDF, options=[], cta="Flatten PDF"),
+    dict(id="repair", name="Repair PDF", group="Optimize", icon="wrench", fn=x.repair,
+         desc="Recover damaged or corrupt PDFs that won't open properly.",
+         accept=PDF, options=[], cta="Repair PDF"),
+]
+
+LAYOUT = [
+    dict(id="crop", name="Crop PDF", group="Page Layout", icon="crop", fn=x.crop,
+         desc="Trim white margins automatically, or crop by exact margins.",
+         accept=PDF, options=[
+             opt("mode", "Crop mode", "select", "auto",
+                 [("auto", "Automatic: trim white space"), ("manual", "Manual margins")]),
+             opt("top", "Top (mm)", "number", "10", show_if={"mode": ["manual"]}),
+             opt("right", "Right (mm)", "number", "10", show_if={"mode": ["manual"]}),
+             opt("bottom", "Bottom (mm)", "number", "10", show_if={"mode": ["manual"]}),
+             opt("left", "Left (mm)", "number", "10", show_if={"mode": ["manual"]}),
+             opt("pages", "Pages", "text", "all"),
+         ], cta="Crop PDF"),
+    dict(id="resize-pages", name="Resize Pages", group="Page Layout", icon="resize", fn=x.resize_pages,
+         desc="Change the paper size of every page, scaling the content to fit.",
+         accept=PDF, options=[
+             opt("size", "Paper size", "select", "a4", SIZE_CHOICES),
+             opt("orientation", "Orientation", "select", "auto",
+                 [("auto", "Match each page"), ("portrait", "Portrait"), ("landscape", "Landscape")]),
+         ], cta="Resize pages"),
+    dict(id="n-up", name="Pages per Sheet", group="Page Layout", icon="nup", fn=x.nup,
+         desc="Print several pages on one sheet (2, 4, 6 or 9 up) to save paper.",
+         accept=PDF, options=[
+             opt("per_sheet", "Pages per sheet", "select", "2", [("2", "2"), ("4", "4"), ("6", "6"), ("9", "9")]),
+             opt("size", "Sheet size", "select", "a4", SIZE_CHOICES),
+             opt("orientation", "Orientation", "select", "auto",
+                 [("auto", "Best fit"), ("portrait", "Portrait"), ("landscape", "Landscape")]),
+             opt("border", "Page borders", "select", "no", [("no", "No"), ("yes", "Yes")]),
+         ], cta="Combine pages"),
+    dict(id="split-half", name="Split Pages in Half", group="Page Layout", icon="half", fn=x.split_half,
+         desc="Cut each page into two, for scanned book spreads or A3 sheets.",
+         accept=PDF, options=[
+             opt("direction", "Cut", "select", "vertical",
+                 [("vertical", "Left and right halves"), ("horizontal", "Top and bottom halves")]),
+         ], cta="Split pages"),
+]
+
+CONVERT_MORE = [
+    dict(id="pdf-to-word", name="PDF to Word", group="Convert from PDF", icon="word", fn=x.pdf_to_word,
+         desc="Turn a PDF into an editable Word document with headings, tables and images.",
+         accept=PDF, options=[], cta="Convert to Word"),
+    dict(id="pdf-to-excel", name="PDF to Excel", group="Convert from PDF", icon="sheet", fn=x.pdf_to_excel,
+         desc="Pull tables out of a PDF into an Excel workbook.",
+         accept=PDF, options=[
+             opt("layout", "Layout", "select", "per_page",
+                 [("per_page", "One sheet per page"), ("single", "All tables in one sheet")]),
+         ], cta="Convert to Excel"),
+    dict(id="pdf-to-ppt", name="PDF to PowerPoint", group="Convert from PDF", icon="slides", fn=x.pdf_to_ppt,
+         desc="Turn each PDF page into a PowerPoint slide.",
+         accept=PDF, options=[], cta="Convert to PowerPoint"),
+    dict(id="extract-images", name="Extract Images", group="Convert from PDF", icon="images", fn=x.extract_images,
+         desc="Save every picture embedded in a PDF at its original quality.",
+         accept=PDF, options=[
+             opt("min_size", "Skip images smaller than (px)", "number", "50"),
+         ], cta="Extract images"),
+    dict(id="html-to-pdf", name="HTML to PDF", group="Convert to PDF", icon="code", fn=x.html_to_pdf,
+         desc="Convert saved web pages and HTML files to PDF.",
+         accept=HTML, multiple=True, options=[], cta="Convert to PDF",
+         requires=p.office_available),
+]
+
+SECURITY_MORE = [
+    dict(id="metadata", name="Edit Metadata", group="Security", icon="tag", fn=x.edit_metadata, ui="metadata",
+         desc="View and change a PDF's title, author, subject and keywords, or remove them.",
+         accept=PDF, options=[
+             opt("title", "Title", "text", ""), opt("author", "Author", "text", ""),
+             opt("subject", "Subject", "text", ""), opt("keywords", "Keywords", "text", ""),
+             opt("creator", "Creator", "text", ""), opt("producer", "Producer", "text", ""),
+         ], cta="Save metadata"),
+]
+
 TOOLS = [
+    # ---------------- Edit & Sign
+    *EDIT_SIGN,
     # ---------------- Organize
     dict(id="merge", name="Merge PDF", group="Organize", icon="merge", fn=p.merge,
          desc="Combine several PDFs into one document, in the order you choose.",
          accept=PDF, multiple=True, sortable=True, options=[], cta="Merge PDFs"),
     dict(id="split", name="Split PDF", group="Organize", icon="split", fn=p.split,
-         desc="Break a PDF into separate files by page ranges, or one file per page.",
+         desc="Break a PDF apart by page ranges, every N pages, bookmarks or file size.",
          accept=PDF, options=[
              opt("mode", "Split mode", "select", "ranges", [
                  ("ranges", "Custom ranges (one file per range)"),
                  ("every", "Every page as its own file"),
-                 ("extract", "Extract selected pages into one file")]),
+                 ("extract", "Extract selected pages into one file"),
+                 ("every_n", "Every N pages"),
+                 ("bookmarks", "By bookmarks (chapters)"),
+                 ("size", "By file size")]),
              opt("ranges", "Pages", "text", "1-2,3-", help="Example: 1-3,5,8-",
                  show_if={"mode": ["ranges", "extract"]}),
+             opt("every_n", "Pages per file", "number", "2", show_if={"mode": ["every_n"]}),
+             opt("max_mb", "Max size per file (MB)", "number", "5", show_if={"mode": ["size"]}),
          ], cta="Split PDF"),
     dict(id="reorder", name="Reorder Pages", group="Organize", icon="reorder", fn=p.reorder,
          desc="Put pages in a new order. Pages you leave out are dropped.",
@@ -50,6 +188,7 @@ TOOLS = [
                                                        ("270", "90° counter-clockwise")]),
              opt("pages", "Pages", "text", "all", help="'all' or a list such as 1,3-5"),
          ], cta="Rotate PDF"),
+    *ORGANIZE_MORE,
     # ---------------- Optimize
     dict(id="compress", name="Compress PDF", group="Optimize", icon="compress", fn=p.compress,
          desc="Shrink PDF file size by optimizing images and internal structure.",
@@ -58,15 +197,17 @@ TOOLS = [
                  ("low", "Light: best quality"), ("recommended", "Recommended: balanced"),
                  ("extreme", "Strong: smallest file")]),
          ], cta="Compress PDF"),
+    *OPTIMIZE_MORE,
+    *LAYOUT,
     # ---------------- Convert
-    dict(id="pdf-to-jpg", name="PDF to JPG", group="Convert", icon="image", fn=p.pdf_to_image,
+    dict(id="pdf-to-jpg", name="PDF to JPG", group="Convert from PDF", icon="image", fn=p.pdf_to_image,
          desc="Turn every page of a PDF into a JPG or PNG image.",
          accept=PDF, options=[
              opt("fmt", "Image format", "select", "jpg", [("jpg", "JPG"), ("png", "PNG")]),
              opt("dpi", "Resolution", "select", "150", [("72", "Screen (72 dpi)"), ("150", "Standard (150 dpi)"),
                                                        ("300", "Print (300 dpi)")]),
          ], cta="Convert to images"),
-    dict(id="jpg-to-pdf", name="JPG to PDF", group="Convert", icon="pdf", fn=p.image_to_pdf,
+    dict(id="jpg-to-pdf", name="JPG to PDF", group="Convert to PDF", icon="pdf", fn=p.image_to_pdf,
          desc="Turn photos and images (JPG, PNG, WebP and more) into a single PDF.",
          accept=IMAGES, multiple=True, sortable=True, options=[
              opt("page_size", "Page size", "select", "fit", [("fit", "Fit to image"), ("a4", "A4"),
@@ -76,15 +217,16 @@ TOOLS = [
                  show_if={"page_size": ["a4", "letter"]}),
              opt("margin", "Margin", "select", "none", [("none", "None"), ("small", "Small"), ("large", "Large")]),
          ], cta="Create PDF"),
-    dict(id="office-to-pdf", name="Office to PDF", group="Convert", icon="doc", fn=p.office_to_pdf,
+    dict(id="office-to-pdf", name="Office to PDF", group="Convert to PDF", icon="doc", fn=p.office_to_pdf,
          desc="Convert Word, Excel, PowerPoint and OpenDocument files to PDF.",
          accept=OFFICE, multiple=True, options=[], cta="Convert to PDF",
          requires=p.office_available),
-    dict(id="pdf-to-text", name="PDF to Text", group="Convert", icon="text", fn=p.pdf_to_text,
+    dict(id="pdf-to-text", name="PDF to Text", group="Convert from PDF", icon="text", fn=p.pdf_to_text,
          desc="Pull the text out of a PDF into a plain .txt file.",
          accept=PDF, options=[], cta="Extract text"),
+    *CONVERT_MORE,
     # ---------------- Edit
-    dict(id="page-numbers", name="Add Page Numbers", group="Edit", icon="numbers", fn=p.page_numbers,
+    dict(id="page-numbers", name="Add Page Numbers", group="Edit & Sign", icon="numbers", fn=p.page_numbers,
          desc="Stamp page numbers on your PDF, with your choice of position and style.",
          accept=PDF, options=[
              opt("position", "Position", "select", "bottom-center", [
@@ -97,7 +239,7 @@ TOOLS = [
              opt("start", "Start at", "number", "1"),
              opt("font_size", "Font size", "number", "11"),
          ], cta="Add page numbers"),
-    dict(id="watermark", name="Watermark PDF", group="Edit", icon="stamp", fn=p.watermark,
+    dict(id="watermark", name="Watermark PDF", group="Edit & Sign", icon="stamp", fn=p.watermark,
          desc="Place a text watermark such as CONFIDENTIAL or DRAFT across every page.",
          accept=PDF, options=[
              opt("text", "Watermark text", "text", "CONFIDENTIAL"),
@@ -114,6 +256,7 @@ TOOLS = [
     dict(id="unlock", name="Unlock PDF", group="Security", icon="unlock", fn=p.unlock,
          desc="Remove the password from a PDF you're allowed to open.",
          accept=PDF, options=[opt("password", "Current password", "password", "")], cta="Unlock PDF"),
+    *SECURITY_MORE,
     # ---------------- Images
     dict(id="compress-image", name="Compress Image", group="Images", icon="compress", fn=p.compress_image,
          desc="Make JPG, PNG and WebP images smaller while keeping them sharp.",
@@ -151,3 +294,18 @@ def public_list():
             continue
         out.append({k: v for k, v in t.items() if k not in {"fn", "requires"}})
     return out
+
+
+def _setup_ocr_options():
+    langs = x.ocr_languages()
+    if not langs:
+        return
+    choices = [(code, x.LANG_NAMES.get(code, code)) for code in sorted(
+        langs, key=lambda c: (c != "eng", x.LANG_NAMES.get(c, c)))]
+    BY_ID["ocr"]["options"] = [
+        opt("lang", "Document language", "select", "eng" if "eng" in langs else langs[0], choices),
+        opt("dpi", "Scan quality", "select", "300", [("200", "Fast"), ("300", "Accurate")]),
+    ]
+
+
+_setup_ocr_options()

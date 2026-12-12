@@ -108,11 +108,29 @@ def merge(files: list[Path], out_dir: Path, **_) -> Path:
     return write_pdf(writer, out_dir / "merged.pdf")
 
 
-def split(files: list[Path], out_dir: Path, mode: str = "ranges", ranges: str = "", **_) -> Path:
+def split(files: list[Path], out_dir: Path, mode: str = "ranges", ranges: str = "",
+          max_mb: str = "5", every_n: str = "2", **_) -> Path:
     src = files[0]
     reader = open_pdf(src)
     total = len(reader.pages)
-    if mode == "every":
+    if mode in ("bookmarks", "size"):
+        from .extra import split_bookmarks, split_size
+        try:
+            mb = float(max_mb or 5)
+        except ValueError:
+            raise ToolError("Enter a size in MB, for example 5.") from None
+        outputs = (split_bookmarks(reader, src, out_dir) if mode == "bookmarks"
+                   else split_size(reader, src, out_dir, mb))
+        if len(outputs) == 1:
+            return outputs[0]
+        return zip_files(outputs, out_dir / f"{stem(src)}_split.zip")
+    if mode == "every_n":
+        try:
+            n = max(1, int(every_n or 2))
+        except ValueError:
+            raise ToolError("Enter a whole number of pages.") from None
+        groups = [list(range(i, min(i + n, total))) for i in range(0, total, n)]
+    elif mode == "every":
         groups = [[i] for i in range(total)]
     elif mode == "extract":
         groups = [flat_pages(ranges, total)]

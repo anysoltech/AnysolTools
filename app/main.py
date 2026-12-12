@@ -23,8 +23,12 @@ from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
 from starlette.datastructures import UploadFile
 
+from .extra import read_form_fields, read_metadata
 from .processing import ToolError
 from .tools import BY_ID, available, public_list
+
+mimetypes.add_type("text/javascript", ".mjs")
+mimetypes.add_type("application/wasm", ".wasm")
 
 APP_NAME = os.getenv("APP_NAME", "Anysol PDF Suite")
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "100"))
@@ -108,6 +112,34 @@ async def _save_upload(up: UploadFile, dest: Path, budget: list[int]) -> None:
             fh.write(chunk)
 
 
+INSPECTORS = {"form-fields": lambda p: {"fields": read_form_fields(p)},
+              "metadata": read_metadata}
+
+
+@app.post("/api/inspect/{what}")
+async def inspect(what: str, request: Request):
+    """Read-only look at a PDF (form fields, metadata) so the UI can prefill
+    its options. Same lifecycle as a tool run: temp folder, deleted at once."""
+    fn = INSPECTORS.get(what)
+    if not fn:
+        raise HTTPException(404, "Unknown inspector.")
+    work = Path(tempfile.mkdtemp(prefix="inspect-", dir=TEMP_ROOT))
+    try:
+        form = await request.form(max_files=1, max_fields=5)
+        up = form.get("file")
+        if not isinstance(up, UploadFile):
+            raise HTTPException(400, "Please add a file.")
+        dest = work / "in.pdf"
+        await _save_upload(up, dest, [MAX_UPLOAD_MB * 1024 * 1024])
+        await form.close()
+        from starlette.concurrency import run_in_threadpool
+        return await run_in_threadpool(fn, dest)
+    except ToolError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    finally:
+        cleanup(work)
+
+
 @app.post("/api/tools/{tool_id}")
 async def run_tool(tool_id: str, request: Request):
     tool = BY_ID.get(tool_id)
@@ -120,7 +152,8 @@ async def run_tool(tool_id: str, request: Request):
 
     work = Path(tempfile.mkdtemp(prefix="job-", dir=TEMP_ROOT))
     try:
-        form = await request.form(max_files=MAX_FILES + 1, max_fields=50)
+        form = await request.form(max_files=MAX_FILES + 1, max_fields=50,
+                                  max_part_size=25 * 1024 * 1024)
         uploads = [v for v in form.getlist("files") if isinstance(v, UploadFile)]
         if not uploads:
             raise HTTPException(400, "Please add a file.")

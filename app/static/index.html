@@ -40,7 +40,7 @@
       <p class="lead">Merge, split, compress, convert and secure your documents in a few clicks. No sign-up, nothing stored.</p>
     </section>
     <div class="filters" role="tablist" aria-label="Tool categories"></div>
-    <section class="grid" aria-live="polite"></section>
+    <div class="grid-host" aria-live="polite"></div>
   </template>
 
   <template id="tpl-tool">
@@ -69,6 +69,7 @@
       <div class="stage stage-config" hidden>
         <div class="config">
           <div class="files-panel">
+            <div class="fields-host" hidden></div>
             <div class="panel-head">
               <h2>Files</h2>
               <button type="button" class="link add-more">+ Add more</button>
@@ -83,6 +84,11 @@
             <button type="submit" class="btn primary run"></button>
           </form>
         </div>
+      </div>
+
+      <div class="stage stage-custom" hidden>
+        <div class="custom-host"></div>
+        <p class="error custom-error" role="alert" hidden></p>
       </div>
 
       <div class="stage stage-work" hidden>

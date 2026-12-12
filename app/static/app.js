@@ -18,10 +18,30 @@
     unlock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2M12 14v3"/>',
     resize: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
     convert: '<path d="M4 9h13l-3-3M20 15H7l3 3"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>',
+    sign: '<path d="M3 17c3-4 5-9 7-9s-1 9 2 9 3-4 5-4 2 3 4 3M3 21h18"/>',
+    form: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/>',
+    header: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 7h16M4 17h16"/>',
+    grid: '<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>',
+    mix: '<path d="M4 6h5l6 12h5M4 18h5l2-4M15 6h5M18 3l3 3-3 3M18 15l3 3-3 3"/>',
+    ocr: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9h8M8 12h8M8 15h5"/>',
+    contrast: '<circle cx="12" cy="12" r="8"/><path d="M12 4v16a8 8 0 0 0 0-16z" fill="currentColor"/>',
+    layers: '<path d="m12 3 9 5-9 5-9-5 9-5zM3 13l9 5 9-5"/>',
+    wrench: '<path d="M14.5 5.5a4 4 0 0 0 5 5L11 19a2.1 2.1 0 0 1-3-3z"/>',
+    crop: '<path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14"/>',
+    nup: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>',
+    half: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM12 2v20" stroke-dasharray="0"/>',
+    word: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="m8 11 1.5 6 2.5-5 2.5 5 1.5-6"/>',
+    sheet: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/>',
+    slides: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/>',
+    images: '<rect x="6" y="3" width="15" height="13" rx="2"/><path d="M3 7v12a2 2 0 0 0 2 2h12M10 9.5a1.5 1.5 0 1 0 0-.01M21 13l-4-4-6 6"/>',
+    code: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/>',
+    tag: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
   };
   const GROUP_COLOR = {
-    Organize: "var(--g-organize)", Optimize: "var(--g-optimize)", Convert: "var(--g-convert)",
-    Edit: "var(--g-edit)", Security: "var(--g-security)", Images: "var(--g-images)",
+    "Edit & Sign": "var(--g-edit)", Organize: "var(--g-organize)", Optimize: "var(--g-optimize)",
+    "Page Layout": "var(--g-layout)", "Convert to PDF": "var(--g-convert)",
+    "Convert from PDF": "var(--g-convert2)", Security: "var(--g-security)", Images: "var(--g-images)",
   };
   const icon = (t) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[t.icon] || ICONS.doc}</svg>`;
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -77,13 +97,18 @@
   }
 
   function drawGrid() {
-    const list = CONFIG.tools.filter((t) => activeGroup === "All" || t.group === activeGroup);
-    $(".grid", app).innerHTML = list.map((t) => `
+    const tile = (t) => `
       <a class="tile" href="#/tool/${t.id}">
         <span class="tool-icon" style="--c:${GROUP_COLOR[t.group] || "var(--brand)"}">${icon(t)}</span>
         <h3>${esc(t.name)}</h3>
         <p>${esc(t.desc)}</p>
-      </a>`).join("");
+      </a>`;
+    const groups = activeGroup === "All" ? [...new Set(CONFIG.tools.map((t) => t.group))] : [activeGroup];
+    $(".grid-host", app).innerHTML = groups.map((g) => `
+      <section class="group">
+        ${activeGroup === "All" ? `<h2 class="group-title"><span style="background:${GROUP_COLOR[g] || "var(--brand)"}"></span>${esc(g)}</h2>` : ""}
+        <div class="grid">${CONFIG.tools.filter((t) => t.group === g).map(tile).join("")}</div>
+      </section>`).join("");
   }
 
   // ---------------------------------------------------------------- tool page
@@ -98,7 +123,10 @@
     $(".tool-title", root).textContent = tool.name;
     $(".tool-desc", root).textContent = tool.desc;
 
-    const stages = ["pick", "config", "work", "done"];
+    const stages = ["pick", "config", "custom", "work", "done"];
+    const isCustom = tool.ui === "editor" || tool.ui === "organizer";
+    const backStage = isCustom ? "custom" : "config";
+    let mod = null;
     const show = (s) => stages.forEach((n) => ($(`.stage-${n}`, root).hidden = n !== s));
 
     let files = [];
@@ -124,13 +152,94 @@
         return;
       }
       files = tool.multiple ? files.concat(good).slice(0, CONFIG.max_files) : [good[0]];
+      alertMsg(bad.length ? `${bad.length} file(s) were skipped because the type isn't supported.` : "");
+      if (isCustom) {
+        show("custom");
+        return mountCustom();
+      }
       drawFiles();
       show("config");
-      alertMsg(bad.length ? `${bad.length} file(s) were skipped because the type isn't supported.` : "");
+      if (tool.ui === "form") loadFormFields();
+      if (tool.ui === "metadata") loadMetadata();
+    }
+
+    async function mountCustom() {
+      const ctx = {
+        tool, host: $(".custom-host", root),
+        get files() { return files; },
+        set files(v) { files = v; },
+        pickMore: () => input.click(),
+        submit: (extra) => submit(extra),
+        error: alertMsg,
+      };
+      try {
+        if (!mod) {
+          const m = await import(`/ui/${tool.ui}.mjs`);
+          mod = await m.mount(ctx);
+        } else {
+          mod.setFiles(files);
+        }
+      } catch (err) {
+        console.error(err);
+        alertMsg("This file couldn't be opened. It may be damaged or password protected.");
+      }
+    }
+
+    async function inspect(what) {
+      const fd = new FormData();
+      fd.append("file", files[0], files[0].name);
+      const res = await fetch(`/api/inspect/${what}`, { method: "POST", body: fd });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error || "Couldn't read this file.");
+      return j;
+    }
+
+    let formFields = [];
+    async function loadFormFields() {
+      const host = $(".fields-host", root);
+      host.hidden = false;
+      host.innerHTML = '<p class="muted">Reading form fields…</p>';
+      try {
+        formFields = (await inspect("form-fields")).fields;
+      } catch (err) {
+        formFields = [];
+        host.innerHTML = "";
+        return alertMsg(err.message);
+      }
+      if (!formFields.length) {
+        host.innerHTML = '<p class="error">This PDF has no fillable fields. Use <a href="#/tool/edit">Edit PDF</a> to type on it instead.</p>';
+        return;
+      }
+      host.innerHTML = `<h2>Form fields</h2><div class="form-fields">${formFields.map((f, i) => {
+        const id = `ff-${i}`;
+        const lab = `<label for="${id}">${esc(f.label)}</label>`;
+        if (f.type === "checkbox") return `<div class="field check"><input type="checkbox" id="${id}" ${f.value && f.value !== "Off" ? "checked" : ""}>${lab}</div>`;
+        if (f.type === "select" || f.type === "radio") return `<div class="field">${lab}<select id="${id}"><option value=""></option>${(f.options || []).map((o) => `<option ${o === f.value ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></div>`;
+        if (f.type === "textarea") return `<div class="field">${lab}<textarea id="${id}" rows="3">${esc(f.value)}</textarea></div>`;
+        return `<div class="field">${lab}<input id="${id}" type="text" value="${esc(f.value)}"></div>`;
+      }).join("")}</div>`;
+    }
+    function formValues() {
+      const out = {};
+      formFields.forEach((f, i) => {
+        const el = root.querySelector(`#ff-${i}`);
+        if (!el) return;
+        out[f.name] = f.type === "checkbox" ? (el.checked ? f.on : "Off") : el.value;
+      });
+      return out;
+    }
+
+    async function loadMetadata() {
+      try {
+        const md = await inspect("metadata");
+        tool.options.forEach((o) => { if (o.name in md && form.elements[o.name]) form.elements[o.name].value = md[o.name]; });
+      } catch (err) {
+        alertMsg(err.message);
+      }
     }
 
     function alertMsg(text) {
-      const el = $(".error", root);
+      const el = $(isCustom ? ".custom-error" : ".options-panel .error", root);
       el.textContent = text;
       el.hidden = !text;
     }
@@ -164,7 +273,12 @@
           <span class="file-info"><div class="file-name" title="${esc(f.name)}">${esc(f.name)}</div><div class="file-size">${fmtSize(f.size)}</div></span>
           ${tool.sortable ? `<button type="button" class="icon-btn up" aria-label="Move up" ${i === 0 ? "disabled" : ""}>↑</button><button type="button" class="icon-btn down" aria-label="Move down" ${i === files.length - 1 ? "disabled" : ""}>↓</button>` : ""}
           <button type="button" class="icon-btn remove" aria-label="Remove ${esc(f.name)}">✕</button>`;
-        li.querySelector(".remove").onclick = () => { files.splice(i, 1); files.length ? drawFiles() : show("pick"); };
+        li.querySelector(".remove").onclick = () => {
+          files.splice(i, 1);
+          if (files.length) return drawFiles();
+          $(".fields-host", root).hidden = true;
+          show("pick");
+        };
         if (tool.sortable) {
           li.querySelector(".up").onclick = () => move(i, i - 1);
           li.querySelector(".down").onclick = () => move(i, i + 1);
@@ -211,6 +325,10 @@
     // submit
     form.addEventListener("submit", (e) => {
       e.preventDefault();
+      submit(tool.ui === "form" ? { fields: JSON.stringify(formValues()) } : {});
+    });
+
+    function submit(extra = {}) {
       if (!files.length) return show("pick");
       alertMsg("");
       const total = files.reduce((a, f) => a + f.size, 0);
@@ -221,8 +339,9 @@
         const field = optsEl.querySelector(`[data-name="${o.name}"]`);
         if (field && !field.hidden) fd.append(o.name, form.elements[o.name].value);
       });
+      Object.entries(extra).forEach(([k, v]) => fd.append(k, v));
       upload(fd);
-    });
+    }
 
     function upload(fd) {
       show("work");
@@ -235,12 +354,12 @@
       xhr.responseType = "blob";
       xhr.upload.onprogress = (e) => { if (e.lengthComputable) bar.style.width = `${(e.loaded / e.total) * 100}%`; };
       xhr.upload.onload = () => { title.textContent = "Processing…"; bar.style.width = "100%"; };
-      xhr.onerror = () => { show("config"); alertMsg("Network error. Check your connection and try again."); };
+      xhr.onerror = () => { show(backStage); alertMsg("Network error. Check your connection and try again."); };
       xhr.onload = async () => {
         if (xhr.status !== 200) {
           let msg = "Something went wrong.";
           try { const j = JSON.parse(await xhr.response.text()); msg = j.error || j.detail || msg; } catch { /* keep default */ }
-          show("config");
+          show(backStage);
           return alertMsg(msg);
         }
         const cd = xhr.getResponseHeader("Content-Disposition") || "";
@@ -267,6 +386,10 @@
 
     $(".again", root).addEventListener("click", () => {
       files = [];
+      if (mod && mod.destroy) mod.destroy();
+      mod = null;
+      $(".custom-host", root).innerHTML = "";
+      $(".fields-host", root).hidden = true;
       if (resultUrl) URL.revokeObjectURL(resultUrl);
       resultUrl = null;
       show("pick");
