@@ -1,8 +1,8 @@
-# Build and deploy Anysol Suite (Python / FastAPI) to the Azure Web App "anysoltools".
-# The web app must be a *Linux* App Service with the Python 3.13 runtime.
+# Build, test and deploy Anysol Suite (ASP.NET Core, .NET 10) to the Windows
+# Azure Web App "anysoltools" (runtime stack: .NET 10 LTS).
 # Docs: https://github.com/Azure/webapps-deploy
 
-name: Build and deploy Python app to Azure Web App - anysoltools
+name: Build and deploy ASP.NET Core app to Azure Web App - anysoltools
 
 on:
   push:
@@ -12,12 +12,15 @@ on:
   workflow_dispatch:
 
 env:
-  PYTHON_VERSION: '3.13'
   AZURE_WEBAPP_NAME: 'anysoltools'
+  DOTNET_NOLOGO: '1'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  # OCR languages shipped with the app (Tesseract "fast" models, Apache-2.0).
+  OCR_LANGS: 'eng hin tel tam kan mar ben fra deu spa ara'
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     permissions:
       contents: read
 
@@ -25,41 +28,63 @@ jobs:
       # This repository uses SHA-256 object IDs, which actions/checkout can't fetch
       # by commit yet, so clone the branch with plain git instead.
       - name: Check out code
+        shell: bash
         run: |
           BRANCH="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
           git clone --depth 1 --branch "$BRANCH" \
             "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" .
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
         with:
-          python-version: ${{ env.PYTHON_VERSION }}
+          dotnet-version: '10.x'
 
-      - name: Install dependencies and run tests
+      - name: Download OCR language data
+        shell: bash
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt -r requirements-dev.txt
-          python -m pytest -q
+          mkdir -p src/AnysolSuite/tessdata
+          for l in $OCR_LANGS; do
+            curl -fsSL --retry 3 -o "src/AnysolSuite/tessdata/$l.traineddata" \
+              "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/$l.traineddata"
+          done
+          # Glyph-less font used for the invisible text layer of searchable PDFs
+          curl -fsSL --retry 3 -o src/AnysolSuite/tessdata/pdf.ttf \
+            "https://raw.githubusercontent.com/tesseract-ocr/tesseract/main/tessdata/pdf.ttf"
+          ls -la src/AnysolSuite/tessdata
 
-      - name: Package app with its dependencies
+      - name: Test
+        env:
+          REQUIRE_OCR: '1'
+        run: dotnet test AnysolSuite.slnx --configuration Release
+
+      - name: Publish
+        shell: bash
         run: |
-          mkdir -p dist
-          pip install --target dist/.deps -r requirements.txt
-          cp -r app requirements.txt startup.sh dist/
-          find dist -name '__pycache__' -type d -prune -exec rm -rf {} +
-          chmod +x dist/startup.sh
-          cd dist && zip -qr ../release.zip .
+          dotnet publish src/AnysolSuite/AnysolSuite.csproj --configuration Release --output publish
+          # Keep only the Windows x64/x86 native libraries (PDFium, Skia); the others are for Linux and macOS.
+          find publish/runtimes -mindepth 1 -maxdepth 1 ! -name 'win-x64' ! -name 'win-x86' -exec rm -rf {} +
+          find publish -name "*.pdb" -delete
+          rm -f publish/appsettings.Development.json
+
+      - name: Check the package
+        shell: bash
+        run: |
+          for f in AnysolSuite.dll web.config wwwroot/index.html tessdata/eng.traineddata tessdata/pdf.ttf \
+                   x64/tesseract50.dll x86/tesseract50.dll; do
+            test -e "publish/$f" || { echo "::error::publish/$f is missing"; exit 1; }
+          done
+          du -sh publish
 
       - name: Upload artifact for deployment job
         uses: actions/upload-artifact@v4
         with:
-          name: python-app
-          path: release.zip
+          name: .net-app
+          path: publish
 
   deploy:
     # Pull requests only build and test; deploying happens on main.
     if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     needs: build
     # No `environment:` here: the Azure federated credential trusts the main branch,
     # and adding an environment would change the identity GitHub presents.
@@ -71,7 +96,8 @@ jobs:
       - name: Download artifact from build job
         uses: actions/download-artifact@v4
         with:
-          name: python-app
+          name: .net-app
+          path: publish
 
       - name: Login to Azure
         uses: azure/login@v2
@@ -80,19 +106,15 @@ jobs:
           tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_ABE958F4CDF14305BF6405F32F41B5B5 }}
           subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_17F2649EDF374D00B9F575E6129C5614 }}
 
-      - name: Configure web app (startup command, no remote build)
+      # The build runs in a 32-bit or a 64-bit worker; 64-bit gives large PDFs more memory.
+      # Free/Shared plans don't allow 64-bit, so this step is allowed to fail.
+      - name: Prefer a 64-bit worker
+        continue-on-error: true
+        shell: bash
         run: |
           RG=$(az webapp list --query "[?name=='${AZURE_WEBAPP_NAME}'].resourceGroup | [0]" -o tsv)
-          KIND=$(az webapp show -g "$RG" -n "$AZURE_WEBAPP_NAME" --query kind -o tsv)
-          echo "Web app kind: $KIND"
-          case "$KIND" in
-            *linux*) ;;
-            *) echo "::error::Web app '$AZURE_WEBAPP_NAME' is not a Linux App Service. Python apps need a Linux web app with the Python ${PYTHON_VERSION} runtime."; exit 1 ;;
-          esac
-          az webapp config set -g "$RG" -n "$AZURE_WEBAPP_NAME" \
-            --startup-file "bash startup.sh" --linux-fx-version "PYTHON|${PYTHON_VERSION}" >/dev/null
-          az webapp config appsettings set -g "$RG" -n "$AZURE_WEBAPP_NAME" \
-            --settings SCM_DO_BUILD_DURING_DEPLOYMENT=false WEBSITES_PORT=8000 >/dev/null
+          az webapp config set -g "$RG" -n "$AZURE_WEBAPP_NAME" --use-32bit-worker-process false \
+            --query "{bits32:use32BitWorkerProcess, netFramework:netFrameworkVersion}" -o table
 
       - name: Deploy to Azure Web App
         id: deploy-to-webapp
@@ -100,4 +122,14 @@ jobs:
         with:
           app-name: ${{ env.AZURE_WEBAPP_NAME }}
           slot-name: 'Production'
-          package: release.zip
+          package: publish
+
+      - name: Smoke test
+        shell: bash
+        run: |
+          URL="${{ steps.deploy-to-webapp.outputs.webapp-url }}"
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS "$URL/healthz"; then echo; curl -fsS "$URL/api/config" | head -c 300; exit 0; fi
+            sleep 20
+          done
+          echo "::error::$URL/healthz did not answer"; exit 1

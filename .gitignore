@@ -1,4 +1,9 @@
+bin/
+obj/
+publish/
+*.user
+.vs/
+TestResults/
+# OCR language data is downloaded by CI (see .github/workflows/main_anysoltools.yml)
+src/AnysolSuite/tessdata/
 .venv/
-__pycache__/
-*.pyc
-.pytest_cache/
