@@ -1,4 +1,4 @@
-# Anysol PDF Suite
+# Anysol Suite
 
 PDF and image tools in the browser, built by **Anysol Technologies**. Stateless: no
 database, no accounts, no stored files. Each upload is processed in its own
@@ -88,7 +88,7 @@ docker build --build-arg OCR_LANGS="eng hin tel" -t anysol-pdf .
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `APP_NAME` | `Anysol PDF Suite` | Name shown in page titles |
+| `APP_NAME` | `Anysol Suite` | Name shown in page titles |
 | `MAX_UPLOAD_MB` | `100` | Max total upload size per request |
 | `MAX_FILES` | `30` | Max files per request |
 | `MAX_RENDER_PAGES` | `300` | Max pages for PDF to JPG |
