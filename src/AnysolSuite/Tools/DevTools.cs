@@ -14,7 +14,7 @@ public static class DevTools
 {
     private static readonly JsonSerializerOptions Pretty = new()
     {
-        WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, NewLine = "\n", // same output on Windows and Linux
     };
 
     private static JsonNode? ParseJson(string text)
