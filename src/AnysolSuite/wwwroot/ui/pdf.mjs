@@ -1,11 +1,13 @@
 // Shared pdf.js loader (pdf.js is Apache-2.0, vendored under /vendor/pdfjs).
 const BASE = "/vendor/pdfjs/";
+// Same build version as the page, so the browser caches pdf.js for good and gets the pre-compressed copy.
+const V = document.querySelector('meta[name="asset-version"]')?.content || "";
 let lib = null;
 
 export async function pdfjs() {
   if (!lib) {
-    lib = await import(`${BASE}pdf.min.mjs`);
-    lib.GlobalWorkerOptions.workerSrc = `${BASE}pdf.worker.min.mjs`;
+    lib = await import(`${BASE}pdf.min.mjs?v=${V}`);
+    lib.GlobalWorkerOptions.workerSrc = `${BASE}pdf.worker.min.mjs?v=${V}`;
   }
   return lib;
 }

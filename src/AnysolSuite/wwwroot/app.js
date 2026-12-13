@@ -2,6 +2,13 @@
   "use strict";
 
   const ICONS = {
+    diff2: '<rect x="3" y="3" width="7.5" height="18" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="18" rx="1.5"/><path d="M5.5 8h2.5M5.5 12h2.5M16 8h2.5M16 16h2.5M10.5 12h3M12.5 10.5 14 12l-1.5 1.5"/>',
+    regex: '<path d="M17 3v8M13.5 5l7 4M20.5 5l-7 4"/><rect x="3" y="15" width="6" height="6" rx="1"/><path d="M12 21h0"/>',
+    palette: '<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.5-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5c0-4.1-4-7.6-9-7.6z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
+    binary: '<rect x="4" y="4" width="5" height="7" rx="2.5"/><path d="M15 4v7M13 5l2-1M15 20v-7M13 14l2-1"/><rect x="4" y="13" width="5" height="7" rx="2.5"/><path d="M19 4v7M19 13v7"/>',
+    words: '<path d="M4 6h10M4 10h7M4 14h10M4 18h6"/><path d="M17 8v10M15 10l2-2 2 2"/>',
+    growth: '<path d="M3 20h18M5 16l4-4 3 3 7-7"/><path d="M15 8h4v4"/>',
+    crop2: '<path d="M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2"/>',
     merge: '<path d="M7 4v5a5 5 0 0 0 5 5 5 5 0 0 1 5 5v1M17 4v5a5 5 0 0 1-5 5M4 7l3-3 3 3M14 7l3-3 3 3"/>',
     split: '<path d="M12 20v-6a5 5 0 0 0-5-5H5M12 14a5 5 0 0 1 5-5h2M5 6 2 9l3 3M19 6l3 3-3 3"/>',
     reorder: '<path d="M4 7h11M4 12h8M4 17h11M18 5v14M15 16l3 3 3-3"/>',
@@ -166,7 +173,7 @@
     const tile = (t) => `
       <a class="tile" href="#/tool/${t.id}" style="--c:${GROUP_COLOR[t.group] || "var(--brand)"}">
         <span class="tool-icon" style="--c:${GROUP_COLOR[t.group] || "var(--brand)"}">${icon(t)}</span>
-        <h3>${esc(t.name)}</h3>
+        <h3>${esc(t.name)}${t.ui === "app" ? ' <span class="tile-tag" title="Runs in your browser: files are not uploaded">In browser</span>' : ""}</h3>
         <p>${esc(t.desc)}</p>
       </a>`;
     const q = ($(".tool-search", app)?.value || "").trim().toLowerCase();
@@ -204,6 +211,15 @@
     const noFiles = tool.accept.length === 0;
     const anyFile = tool.accept.includes("*");
     if (noFiles) $(".config", root).classList.add("nofile");
+    // Browser apps draw their own page and never talk to the server.
+    if (tool.ui === "app") {
+      show("custom");
+      import(`/ui/apps/${tool.mode}.mjs?v=${V}`).then((m) => {
+        const inst = m.mount({ host: $(".custom-host", root), tool });
+        previewStops.push(() => inst?.destroy?.());
+      }).catch((err) => { console.error(err); $(".custom-error", root).textContent = "This tool couldn't load. Refresh the page and try again."; $(".custom-error", root).hidden = false; });
+      return;
+    }
     const input = $(".file-input", root);
     input.accept = anyFile ? "" : tool.accept.join(",");
     input.multiple = !!tool.multiple;
