@@ -213,6 +213,32 @@ public class NewToolTests(AppFactory factory) : ApiTest(factory)
         Assert.Equal(0, Dark(100, 140)); // where "page 1" was: covered
     }
 
+    [Theory]
+    [InlineData("Hello page 11", 1)]   // every glyph is in the embedded subset: no new font
+    [InlineData("Hello world 1", 2)]   // w, r, d are not: those come from a bundled font
+    public async Task Editor_keeps_the_original_font(string text, int fonts)
+    {
+        double W = 595, H = 842;
+        var src = MakePdf(1);
+        string baseFont;
+        using (var d = PdfReader.Open(new MemoryStream(src), PdfDocumentOpenMode.Import))
+        {
+            var f = d.Pages[0].Resources.Elements.GetDictionary("/Font")!;
+            var font = (PdfDictionary)((PdfSharp.Pdf.Advanced.PdfReference)f.Elements.Values.First()!).Value;
+            baseFont = font.Elements.GetName("/BaseFont").TrimStart('/');
+        }
+        var edits = JsonSerializer.Serialize(new[]
+        {
+            new { page = 0, type = "textedit", x = 72 / W, y = 71 / H, w = 72 / W, h = 14 / H, @base = 82 / H,
+                  size = 12 / H, text, font = "helvetica", color = "#000000", bg = "#ffffff", pdffont = baseFont },
+        });
+        var r = await Ok(await Run("edit", "a.pdf", src, ("edits", edits)));
+        using (var pig = Pig(r)) // mixed pieces are extracted out of order, so check the letters only
+            Assert.All(text.Replace(" ", ""), ch => Assert.Contains(ch, pig.GetPage(1).Text));
+        using var doc = PdfReader.Open(new MemoryStream(r), PdfDocumentOpenMode.Import);
+        Assert.Equal(fonts, doc.Pages[0].Resources.Elements.GetDictionary("/Font")!.Elements.Count);
+    }
+
     [Fact]
     public async Task Transparent_images_stay_transparent()
     {

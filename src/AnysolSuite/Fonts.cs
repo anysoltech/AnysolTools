@@ -13,8 +13,13 @@ public sealed class Fonts : IFontResolver
         ["Sans#b"] = "LiberationSans-Bold.ttf",
         ["Serif"] = "LiberationSerif-Regular.ttf",
         ["Serif#b"] = "LiberationSerif-Bold.ttf",
+        ["Sans#i"] = "LiberationSans-Italic.ttf",
+        ["Sans#bi"] = "LiberationSans-BoldItalic.ttf",
+        ["Serif#i"] = "LiberationSerif-Italic.ttf",
+        ["Serif#bi"] = "LiberationSerif-BoldItalic.ttf",
         ["Mono"] = "LiberationMono-Regular.ttf",
         ["Mono#b"] = "LiberationMono-Regular.ttf",
+        ["Mono#bi"] = "LiberationMono-Regular.ttf",
     };
     private static readonly Dictionary<string, byte[]> Cache = new();
     private static bool _registered;
@@ -37,7 +42,8 @@ public sealed class Fonts : IFontResolver
             "mono" or "courier" or "courier new" => "Mono",
             _ => "Sans",
         };
-        return new FontResolverInfo(isBold ? fam + "#b" : fam);
+        var style = (isBold ? "b" : "") + (isItalic && fam != "Mono" ? "i" : "");
+        return new FontResolverInfo(style.Length > 0 ? fam + "#" + style : fam);
     }
 
     public byte[]? GetFont(string faceName)
