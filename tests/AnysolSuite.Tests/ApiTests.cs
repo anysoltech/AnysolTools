@@ -11,7 +11,7 @@ public class ApiTests(AppFactory factory) : ApiTest(factory)
     public async Task Config_lists_tools()
     {
         var json = JsonDocument.Parse(await Client.GetStringAsync("/api/config")).RootElement;
-        Assert.Equal("Anysol Suite", json.GetProperty("app_name").GetString());
+        Assert.Equal("Anysol Tools", json.GetProperty("app_name").GetString());
         var ids = json.GetProperty("tools").EnumerateArray().Select(t => t.GetProperty("id").GetString()).ToHashSet();
         Assert.Superset(new HashSet<string?> { "merge", "split", "compress", "protect", "jpg-to-pdf", "look-scanned", "edit" }, ids);
         var split = json.GetProperty("tools").EnumerateArray().First(t => t.GetProperty("id").GetString() == "split");
@@ -26,6 +26,20 @@ public class ApiTests(AppFactory factory) : ApiTest(factory)
         var r = await Client.GetAsync("/vendor/pdfjs/pdf.min.mjs");
         Assert.Equal("text/javascript", r.Content.Headers.ContentType?.MediaType);
         Assert.Contains("ok", await Client.GetStringAsync("/healthz"));
+    }
+
+    [Fact]
+    public async Task Assets_are_versioned_so_browsers_never_use_stale_files()
+    {
+        var page = await Client.GetAsync("/");
+        Assert.Equal("no-cache", page.Headers.CacheControl?.ToString());
+        var html = await page.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("__V__", html);
+        var m = System.Text.RegularExpressions.Regex.Match(html, @"/app\.js\?v=([0-9a-f]+)");
+        Assert.True(m.Success);
+        var js = await Client.GetAsync("/app.js?v=" + m.Groups[1].Value);
+        Assert.Contains("immutable", js.Headers.CacheControl?.ToString());
+        Assert.Equal("no-cache", (await Client.GetAsync("/app.js")).Headers.CacheControl?.ToString());
     }
 
     [Fact]

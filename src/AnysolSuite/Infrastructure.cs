@@ -15,7 +15,7 @@ public sealed record AppSettings(
         var root = Path.Combine(tempBase, "anysol-jobs");
         Directory.CreateDirectory(root);
         return new AppSettings(
-            Environment.GetEnvironmentVariable("APP_NAME") is { Length: > 0 } n ? n : "Anysol Suite",
+            Environment.GetEnvironmentVariable("APP_NAME") is { Length: > 0 } n ? n : "Anysol Tools",
             Int("MAX_UPLOAD_MB", 100), Int("MAX_FILES", 30), Int("MAX_CONCURRENT_JOBS", Environment.ProcessorCount * 2),
             root, Int("STALE_JOB_SECONDS", 900));
     }

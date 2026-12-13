@@ -1,4 +1,4 @@
-// Anysol Suite: stateless PDF and image tools.
+// Anysol Tools: stateless PDF, image, text, developer and everyday tools.
 //
 // Every request gets its own temporary folder. Uploads are streamed into it,
 // processed, and the result is streamed back; the folder is deleted as soon as the
@@ -43,8 +43,32 @@ types.Mappings[".wasm"] = "application/wasm";
 types.Mappings[".bcmap"] = "application/octet-stream";
 types.Mappings[".pfb"] = "application/octet-stream";
 types.Mappings[".icc"] = "application/vnd.iccprofile";
-app.UseDefaultFiles();
-app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = types });
+// Asset version: changes with every build, so browsers never mix a new page with old scripts or styles.
+var assetVersion = typeof(Program).Assembly.ManifestModule.ModuleVersionId.ToString("N")[..10];
+var indexPath = Path.Combine(app.Environment.WebRootPath, "index.html");
+var indexHtml = File.ReadAllText(indexPath).Replace("__V__", assetVersion);
+app.Use(async (ctx, next) =>
+{
+    if (ctx.Request.Path.Value is "/" or "/index.html" && HttpMethods.IsGet(ctx.Request.Method))
+    {
+        ctx.Response.ContentType = "text/html; charset=utf-8";
+        ctx.Response.Headers.CacheControl = "no-cache";
+        await ctx.Response.WriteAsync(indexHtml);
+        return;
+    }
+    await next();
+});
+app.UseStaticFiles(new StaticFileOptions
+{
+    ContentTypeProvider = types,
+    OnPrepareResponse = sf =>
+    {
+        // Versioned URLs (?v=...) can be cached for good; everything else is revalidated on each visit.
+        sf.Context.Response.Headers.CacheControl = sf.Context.Request.Query.ContainsKey("v")
+            ? "public, max-age=31536000, immutable"
+            : "no-cache";
+    },
+});
 
 var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 
