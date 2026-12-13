@@ -188,6 +188,32 @@ public class NewToolTests(AppFactory factory) : ApiTest(factory)
     }
 
     [Fact]
+    public async Task Editor_replaces_existing_text()
+    {
+        // "Hello page 1" is drawn at x=72pt, baseline 82pt from the top, 12pt. Replace it with "Hi".
+        double W = 595, H = 842;
+        var edits = JsonSerializer.Serialize(new[]
+        {
+            new { page = 0, type = "textedit", x = 72 / W, y = 71 / H, w = 72 / W, h = 14 / H, @base = 82 / H,
+                  size = 12 / H, text = "Hi", font = "helvetica", color = "#000000", bg = "#ffffff" },
+        });
+        var r = await Ok(await Run("edit", "a.pdf", MakePdf(1), ("edits", edits)));
+        using (var pig = Pig(r))
+            Assert.Contains("Hi", pig.GetPage(1).Text);
+        using var page = Render(r, 0);
+        int Dark(double x0, double x1) // dark pixels on the text line between two x positions (pt)
+        {
+            var n = 0;
+            for (var x = (int)(x0 / W * page.Width); x < (int)(x1 / W * page.Width); x++)
+                for (var y = (int)(73 / H * page.Height); y < (int)(84 / H * page.Height); y++)
+                    if (Lum(page.GetPixel(x, y)) < 128) n++;
+            return n;
+        }
+        Assert.True(Dark(72, 84) > 0);   // the new text
+        Assert.Equal(0, Dark(100, 140)); // where "page 1" was: covered
+    }
+
+    [Fact]
     public async Task Transparent_images_stay_transparent()
     {
         // a signature-like PNG placed with the editor: the clear parts must not turn black

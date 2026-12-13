@@ -10,7 +10,7 @@ export async function pdfjs() {
   return lib;
 }
 
-export async function openPdf(file) {
+export async function openPdf(file, { fontNames = false } = {}) {
   const p = await pdfjs();
   const data = new Uint8Array(await file.arrayBuffer());
   return p.getDocument({
@@ -22,6 +22,7 @@ export async function openPdf(file) {
     iccUrl: `${BASE}iccs/`,
     isEvalSupported: false,
     enableXfa: false,
+    fontExtraProperties: fontNames, // the editor needs real font names to match bold/serif
   }).promise;
 }
 
@@ -38,4 +39,12 @@ export async function renderPage(page, canvas, cssWidth, extraRotation = 0) {
   const task = page.render({ canvas, canvasContext: canvas.getContext("2d"), viewport: vp });
   await task.promise;
   return { width: cssWidth, height: (cssWidth * base.height) / base.width };
+}
+
+// Release a document and its worker memory (works across pdf.js versions).
+export function closePdf(pdf) {
+  try {
+    if (pdf?.loadingTask?.destroy) return void pdf.loadingTask.destroy();
+    pdf?.destroy?.();
+  } catch { /* already closed */ }
 }

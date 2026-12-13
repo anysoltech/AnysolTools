@@ -1,6 +1,6 @@
 // Visual PDF editor and signer. Items are stored in fractions of the displayed
 // page (0..1, origin top-left) and drawn onto the real PDF by the server.
-import { openPdf, renderPage } from "./pdf.mjs";
+import { openPdf, renderPage, closePdf } from "./pdf.mjs";
 
 const FONTS = {
   helvetica: 'Helvetica, Arial, sans-serif',
@@ -10,6 +10,7 @@ const FONTS = {
   courier: '"Courier New", Courier, monospace',
 };
 const TOOLS = [
+  ["edittext", "Edit text", '<path d="M4 7V5h11v2M9.5 5v12M7 17h5"/><path d="m14 19 1-3 5-5 2 2-5 5z"/>'],
   ["select", "Select", '<path d="M5 3l14 8-6 1.5L10 19z"/>'],
   ["text", "Text", '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>'],
   ["sign", "Signature", '<path d="M3 17c3-4 5-9 7-9s-1 9 2 9 3-4 5-4 2 3 4 3M3 21h18"/>'],
@@ -67,20 +68,114 @@ export async function mount(ctx) {
   const history = [];
   const pages = []; // {el, layer, svg, wPt, hPt}
 
-  const pdf = await openPdf(ctx.files[0]);
+  const pdf = await openPdf(ctx.files[0], { fontNames: !signMode });
   const width = Math.min(900, Math.max(320, host.clientWidth - 8));
+  // Pages are laid out at once but rendered only when they come near the screen,
+  // one at a time, so long documents open fast and use little memory.
+  let renderQueue = Promise.resolve();
+  const io = new IntersectionObserver((entries) => entries.forEach((e) => {
+    if (!e.isIntersecting) return;
+    io.unobserve(e.target);
+    const p = pages.find((x) => x.el === e.target);
+    renderQueue = renderQueue.then(async () => {
+      if (!host.isConnected) return;
+      await renderPage(p.pg, p.canvas, width);
+      if (!signMode) await buildRuns(p).catch(() => {});
+      drawAll();
+    }).catch(() => {});
+  }), { rootMargin: "800px 0px" });
   for (let i = 1; i <= pdf.numPages; i++) {
     const pg = await pdf.getPage(i);
     const wrap = document.createElement("div");
     wrap.className = "ed-page";
-    wrap.innerHTML = `<canvas></canvas><svg class="ed-ink" viewBox="0 0 1 1" preserveAspectRatio="none"></svg><div class="ed-layer"></div><span class="ed-num">${i} / ${pdf.numPages}</span>`;
+    wrap.innerHTML = `<canvas></canvas><svg class="ed-ink" viewBox="0 0 1 1" preserveAspectRatio="none"></svg><div class="ed-layer"></div><div class="ed-runs"></div><span class="ed-num">${i} / ${pdf.numPages}</span>`;
     pagesEl.appendChild(wrap);
     const vp = pg.getViewport({ scale: 1, rotation: pg.rotate });
-    const size = await renderPage(pg, wrap.querySelector("canvas"), width);
-    wrap.style.width = `${size.width}px`;
-    wrap.style.height = `${size.height}px`;
-    wrap.style.setProperty("--ph", `${size.height}px`);
-    pages.push({ el: wrap, layer: wrap.querySelector(".ed-layer"), svg: wrap.querySelector(".ed-ink"), wPt: vp.width, hPt: vp.height });
+    const h = (width * vp.height) / vp.width;
+    wrap.style.width = `${width}px`;
+    wrap.style.height = `${h}px`;
+    wrap.style.setProperty("--ph", `${h}px`);
+    pages.push({ el: wrap, pg, canvas: wrap.querySelector("canvas"), layer: wrap.querySelector(".ed-layer"), runsEl: wrap.querySelector(".ed-runs"), svg: wrap.querySelector(".ed-ink"), wPt: vp.width, hPt: vp.height, vp, runs: [] });
+    io.observe(wrap);
+  }
+
+  // ---------------------------------------------------------------- existing text
+  // Lines of existing text, found with pdf.js. Clicking one swaps it for an editable
+  // box; on save the server covers the original and writes the new text in its place.
+  async function buildRuns(p) {
+    const tc = await p.pg.getTextContent();
+    const raw = [];
+    for (const item of tc.items) {
+      if (!item.str || !item.str.trim()) continue;
+      const t = mul(p.vp.transform, item.transform);
+      const fh = Math.hypot(t[2], t[3]);
+      if (fh < 2 || t[0] <= 0 || Math.abs(t[1]) > 0.02 * t[0] || Math.abs(t[2]) > 0.02 * fh) continue; // horizontal text only
+      const st = tc.styles[item.fontName] || {};
+      raw.push({ x: t[4], base: t[5], w: item.width, fh, str: item.str, font: item.fontName, asc: st.ascent || 0.8, desc: st.descent || -0.2, fam: st.fontFamily || "" });
+    }
+    raw.sort((a, b) => (Math.abs(a.base - b.base) < a.fh * 0.3 ? a.x - b.x : a.base - b.base));
+    const runs = [];
+    for (const r of raw) {
+      const last = runs[runs.length - 1];
+      const gap = last ? r.x - (last.x + last.w) : 0;
+      if (last && last.font === r.font && Math.abs(last.fh - r.fh) < 0.5 && Math.abs(last.base - r.base) < r.fh * 0.3 && gap > -r.fh * 0.3 && gap < r.fh * 1.2) {
+        if (gap > r.fh * 0.15 && !/\s$/.test(last.str) && !/^\s/.test(r.str)) last.str += " ";
+        last.str += r.str;
+        last.w = r.x + r.w - last.x;
+      } else runs.push({ ...r });
+    }
+    p.runs = runs.map((r, i) => {
+      let name = "";
+      try { name = p.pg.commonObjs.get(r.font)?.name || ""; } catch { /* font not loaded */ }
+      const bold = /bold|black|heavy|semibold|demi/i.test(name);
+      const serif = /monospace/.test(r.fam) || /courier|mono|consol/i.test(name) ? "courier"
+        : /serif/.test(r.fam) && !/sans/.test(r.fam) || /times|georgia|garamond|cambria|book|roman|minion/i.test(name) ? "times" : "helvetica";
+      const font = serif === "courier" ? "courier" : serif + (bold ? "-bold" : "");
+      const top = r.base - r.asc * r.fh, bottom = r.base - r.desc * r.fh;
+      return { key: String(i), text: r.str.replace(/\s+$/, ""), x: r.x, y: top, w: r.w, h: bottom - top, base: r.base, size: r.fh, font };
+    });
+    p.runsEl.innerHTML = p.runs.map((r) => `<div class="ed-run" data-key="${r.key}" title="Click to edit" style="left:${(r.x / p.wPt) * 100}%;top:${(r.y / p.hPt) * 100}%;width:${(r.w / p.wPt) * 100}%;height:${(r.h / p.hPt) * 100}%"></div>`).join("");
+  }
+
+  // Background and ink colours of a text line, read from the rendered page.
+  function sampleColors(p, r) {
+    const k = p.canvas.width / p.wPt;
+    const x = Math.max(0, Math.floor(r.x * k)), y = Math.max(0, Math.floor(r.y * k));
+    const w = Math.max(1, Math.min(p.canvas.width - x, Math.ceil(r.w * k))), h = Math.max(1, Math.min(p.canvas.height - y, Math.ceil(r.h * k)));
+    let d;
+    try { d = p.canvas.getContext("2d").getImageData(x, y, w, h).data; } catch { return { bg: "#ffffff", ink: "#000000" }; }
+    const counts = new Map();
+    for (let i = 0; i < d.length; i += 4) {
+      const q = ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4);
+      counts.set(q, (counts.get(q) || 0) + 1);
+    }
+    let best = 0, bq = 0xfff;
+    counts.forEach((c, q) => { if (c > best) { best = c; bq = q; } });
+    const bg = [((bq >> 8) & 15) * 17, ((bq >> 4) & 15) * 17, (bq & 15) * 17];
+    let far = 0, ink = [0, 0, 0];
+    for (let i = 0; i < d.length; i += 4) {
+      const dist = Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]);
+      if (dist > far) { far = dist; ink = [d[i], d[i + 1], d[i + 2]]; }
+    }
+    const hex = (c) => "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
+    return { bg: hex(bg), ink: far > 60 ? hex(ink) : "#000000" };
+  }
+
+  function startTextEdit(p, pageIdx, key) {
+    const r = p.runs.find((x) => x.key === key);
+    if (!r || items.some((it) => it.page === pageIdx && it.run === key)) return;
+    const { bg, ink } = sampleColors(p, r);
+    snapshot();
+    const it = {
+      id: seq++, page: pageIdx, type: "textedit", run: key,
+      x: r.x / p.wPt, y: r.y / p.hPt, w: r.w / p.wPt, h: r.h / p.hPt, base: r.base / p.hPt,
+      size: r.size / p.hPt, text: r.text, orig: r.text, font: r.font, color: ink, bg,
+    };
+    items.push(it);
+    selected = it.id;
+    drawAll();
+    const el = p.layer.querySelector(`[data-id="${it.id}"]`);
+    window.addEventListener("pointerup", () => setTimeout(() => editText(el, it, true), 0), { once: true });
   }
 
   // ---------------------------------------------------------------- toolbar
@@ -89,6 +184,7 @@ export async function mount(ctx) {
     host.querySelectorAll(".tool-btn").forEach((b) => b.classList.toggle("active", b.dataset.tool === t));
     pagesEl.dataset.tool = t;
     const hints = {
+      edittext: "Click any text on the page to change it. Clear a line to delete it. Use the toolbar to change font, size or colour.",
       select: "Click an item to select it, drag to move, use the corner handle to resize. Double-click text to edit it.",
       text: "Click on a page where the text should go, then type.",
       sign: "Click on the page where your signature should go.",
@@ -148,13 +244,13 @@ export async function mount(ctx) {
   document.addEventListener("keydown", onKey);
 
   colorIn.addEventListener("input", () => updateSelected((it) => {
-    if (it.type === "text") it.color = colorIn.value;
+    if (it.type === "text" || it.type === "textedit") it.color = colorIn.value;
     else if (it.type === "highlight") it.fill = colorIn.value;
     else if (it.type !== "whiteout" && it.type !== "image") it.stroke = colorIn.value;
   }));
-  fontIn.addEventListener("change", () => updateSelected((it) => { if (it.type === "text") it.font = fontIn.value; }));
+  fontIn.addEventListener("change", () => updateSelected((it) => { if (it.type === "text" || it.type === "textedit") it.font = fontIn.value; }));
   sizeIn.addEventListener("change", () => updateSelected((it) => {
-    if (it.type === "text") it.size = Number(sizeIn.value) / pages[it.page].hPt;
+    if (it.type === "text" || it.type === "textedit") it.size = Number(sizeIn.value) / pages[it.page].hPt;
   }));
 
   function updateSelected(fn) {
@@ -163,6 +259,7 @@ export async function mount(ctx) {
     if (!it) return;
     snapshot();
     fn(it);
+    it.touched = true;
     drawAll();
   }
   function removeSelected() {
@@ -177,10 +274,12 @@ export async function mount(ctx) {
     delBtn.disabled = !id;
     const it = items.find((x) => x.id === id);
     if (it) {
-      if (it.type === "text") {
+      if (it.type === "text" || it.type === "textedit") {
         colorIn.value = it.color;
         fontIn.value = it.font;
-        sizeIn.value = String(nearest([8, 10, 12, 14, 18, 24, 32, 48], it.size * pages[it.page].hPt));
+        const pt = Math.round(it.size * pages[it.page].hPt);
+        if (![...sizeIn.options].some((o) => o.value === String(pt))) sizeIn.add(new Option(`${pt} pt`, String(pt)));
+        sizeIn.value = String(pt);
       } else if (it.stroke) colorIn.value = it.stroke;
     }
     pages.forEach((p) => p.layer.querySelectorAll(".ed-item").forEach((el) => el.classList.toggle("selected", el.dataset.id === String(id))));
@@ -191,6 +290,8 @@ export async function mount(ctx) {
   function drawAll() {
     pages.forEach((p) => { p.layer.innerHTML = ""; p.svg.innerHTML = ""; });
     items.forEach(drawItem);
+    pages.forEach((p, i) => p.runsEl.querySelectorAll(".ed-run").forEach((r) =>
+      r.classList.toggle("used", items.some((it) => it.page === i && it.run === r.dataset.key))));
     select(selected);
   }
 
@@ -211,6 +312,26 @@ export async function mount(ctx) {
     el.dataset.id = it.id;
     el.style.left = `${it.x * 100}%`;
     el.style.top = `${it.y * 100}%`;
+    if (it.type === "textedit") {
+      el.textContent = it.text;
+      el.style.minWidth = `${it.w * 100}%`;
+      el.style.height = `${it.h * 100}%`;
+      el.style.lineHeight = `calc(var(--ph) * ${it.h})`;
+      el.style.fontSize = `calc(var(--ph) * ${it.size})`;
+      el.style.color = it.color;
+      el.style.background = it.bg;
+      el.style.fontFamily = FONTS[it.font];
+      el.style.fontWeight = it.font.endsWith("bold") ? "700" : "400";
+      el.addEventListener("dblclick", () => editText(el, it));
+      el.addEventListener("pointerdown", (e) => {
+        if (el.isContentEditable) return;
+        e.stopPropagation();
+        select(it.id);
+        if (tool === "edittext") { e.preventDefault(); window.addEventListener("pointerup", () => setTimeout(() => editText(el, it), 0), { once: true }); }
+      });
+      p.layer.appendChild(el);
+      return el;
+    }
     if (it.type === "text") {
       el.textContent = it.text;
       el.style.fontSize = `calc(var(--ph) * ${it.size})`;
@@ -249,7 +370,8 @@ export async function mount(ctx) {
     el.focus();
     const range = document.createRange();
     range.selectNodeContents(el);
-    if (!isNew) {
+    if (isNew || it.type === "textedit") range.collapse(false);
+    if (!isNew || it.type === "textedit") {
       const s = window.getSelection();
       s.removeAllRanges();
       s.addRange(range);
@@ -258,7 +380,12 @@ export async function mount(ctx) {
       el.contentEditable = "false";
       el.classList.remove("editing");
       const text = el.innerText.replace(/\n$/, "");
-      if (!text.trim()) {
+      if (it.type === "textedit") {
+        if (isNew && text === it.orig && !it.touched) {
+          items = items.filter((x) => x.id !== it.id); // nothing changed: keep the original
+          if (selected === it.id) selected = null;
+        } else it.text = text;
+      } else if (!text.trim()) {
         items = items.filter((x) => x.id !== it.id);
         if (selected === it.id) selected = null;
       } else if (text !== it.text) {
@@ -321,10 +448,16 @@ export async function mount(ctx) {
       if (e.target.closest(".ed-item") || e.target.tagName === "polyline") return;
       if (document.activeElement && document.activeElement.isContentEditable) {
         document.activeElement.blur();
-        return;
+        if (tool !== "edittext") return;
       }
       const [x, y] = frac(p, e);
       const aspect = p.el.clientWidth / p.el.clientHeight;
+      if (tool === "edittext") {
+        const run = e.target.closest(".ed-run");
+        if (!run) return select(null);
+        e.preventDefault();
+        return startTextEdit(p, pageIdx, run.dataset.key);
+      }
       if (tool === "select") return select(null);
       e.preventDefault();
       if (tool === "text") {
@@ -397,19 +530,19 @@ export async function mount(ctx) {
     if (!items.length) return ctx.error(signMode ? "Place your signature on the page first." : "Add at least one edit first.");
     const edits = items.map((it) => {
       const out = { ...it };
-      delete out.id;
+      delete out.id; delete out.run; delete out.orig; delete out.touched;
       if (out.type === "text") out.size = it.size; // fraction of page height
       return out;
     });
     ctx.submit({ edits: JSON.stringify(edits) });
   };
 
-  setTool("select");
+  setTool(signMode ? "select" : "edittext");
   if (signMode) {
     host.querySelector('[data-tool="sign"]').click();
   }
 
-  return { setFiles: () => {}, destroy: () => { document.removeEventListener("keydown", onKey); pdf.destroy(); } };
+  return { setFiles: () => {}, destroy: () => { io.disconnect(); document.removeEventListener("keydown", onKey); closePdf(pdf); } };
 }
 
 // ---------------------------------------------------------------- signature dialog
@@ -579,6 +712,7 @@ function trimCanvas(canvas) {
   return out;
 }
 
+const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 const nearest = (arr, v) => arr.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
 function escapeHtml(s) {

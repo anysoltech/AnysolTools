@@ -101,6 +101,10 @@
             <button type="submit" class="btn primary run"></button>
           </form>
         </div>
+        <section class="preview-panel" hidden>
+          <div class="panel-head"><h2>Preview</h2><span class="muted preview-name"></span></div>
+          <div class="preview-host"></div>
+        </section>
         <section class="result-panel" hidden aria-live="polite">
           <div class="result-head">
             <h2>Result</h2>
@@ -134,6 +138,7 @@
           <h2>Your file is ready</h2>
           <p class="muted done-meta"></p>
           <a class="btn primary download" download>Download</a>
+          <div class="done-preview" hidden></div>
           <div class="done-actions">
             <button type="button" class="link again">Process another file</button>
             <a href="#/" class="link">Try another tool</a>

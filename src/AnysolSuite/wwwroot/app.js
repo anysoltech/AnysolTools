@@ -114,7 +114,15 @@
     route();
   }
 
+  // Page previews hold a pdf.js document open; release it when the user leaves the tool.
+  let previewStops = [];
+  const stopPreviews = () => { previewStops.forEach((f) => { try { f(); } catch { /* ignore */ } }); previewStops = []; };
+  let previewMod = null;
+  const preview = () => (previewMod ||= import(`/ui/preview.mjs?v=${V}`));
+  const isPdf = (f) => /\.pdf$/i.test(f.name || "") || f.type === "application/pdf";
+
   function route() {
+    stopPreviews();
     const hash = location.hash.replace(/^#/, "") || "/";
     const [path, query] = hash.split("?");
     const m = path.match(/^\/tool\/([\w-]+)/);
@@ -337,8 +345,9 @@
         li.draggable = !!tool.sortable;
         const ext = f.name.split(".").pop().toUpperCase().slice(0, 4);
         const isImg = /^image\//.test(f.type) && f.size < 15e6;
+        const pdfFile = isPdf(f);
         li.innerHTML = `
-          <span class="file-thumb">${isImg ? `<img alt="" src="${URL.createObjectURL(f)}">` : esc(ext)}</span>
+          <span class="file-thumb${pdfFile ? " pdf" : ""}">${isImg ? `<img alt="" src="${URL.createObjectURL(f)}">` : esc(ext)}</span>
           <span class="file-info"><div class="file-name" title="${esc(f.name)}">${esc(f.name)}</div><div class="file-size">${fmtSize(f.size)}</div></span>
           ${tool.sortable ? `<button type="button" class="icon-btn up" aria-label="Move up" ${i === 0 ? "disabled" : ""}>↑</button><button type="button" class="icon-btn down" aria-label="Move down" ${i === files.length - 1 ? "disabled" : ""}>↓</button>` : ""}
           <button type="button" class="icon-btn remove" aria-label="Remove ${esc(f.name)}">✕</button>`;
@@ -357,8 +366,39 @@
           li.addEventListener("dragleave", () => li.classList.remove("drop-target"));
           li.addEventListener("drop", (e) => { if (dragIdx !== null) { e.preventDefault(); e.stopPropagation(); move(dragIdx, i); } });
         }
+        if (pdfFile && f.size < 150e6) {
+          preview().then((m) => m.thumbnail(f)).then(({ url, pages }) => {
+            if (!li.isConnected) return;
+            if (url) li.querySelector(".file-thumb").innerHTML = `<img alt="" src="${url}">`;
+            if (pages) li.querySelector(".file-size").textContent = `${fmtSize(f.size)} · ${pages} page${pages === 1 ? "" : "s"}`;
+          }).catch(() => {});
+          li.classList.add("previewable");
+          li.title = "Click to preview pages";
+          li.addEventListener("click", (e) => { if (!e.target.closest("button")) showPreview(f); });
+        }
         listEl.appendChild(li);
       });
+      const shown = files.includes(previewing) ? previewing : files.find((f) => isPdf(f) && f.size < 150e6);
+      if (shown !== previewing || !shown) showPreview(shown || null);
+    }
+
+    // Page preview of the selected PDF, under the options.
+    let previewing = null;
+    let stopStrip = null;
+    async function showPreview(f) {
+      const panel = $(".preview-panel", root);
+      if (stopStrip) { stopStrip(); stopStrip = null; }
+      previewing = f;
+      listEl.querySelectorAll(".file-item").forEach((li, i) => li.classList.toggle("previewing", files[i] === f && files.length > 1));
+      panel.hidden = !f;
+      if (!f) return;
+      $(".preview-name", root).textContent = files.length > 1 ? f.name : "";
+      const m = await preview();
+      if (previewing !== f) return;
+      const stop = await m.pageStrip(f, $(".preview-host", root));
+      if (previewing !== f) return stop();
+      stopStrip = stop;
+      previewStops.push(stop);
     }
     function move(from, to) {
       if (to < 0 || to >= files.length || from === to) return;
@@ -450,6 +490,7 @@
           meta += saved > 0 ? ` · ${saved}% smaller` : " · already well optimized";
         }
         $(".done-meta", root).textContent = meta;
+        showResultPreview(xhr.response, name);
         show("done");
         a.click();
       };
@@ -517,7 +558,29 @@
       setTimeout(() => { e.target.textContent = "Copy"; }, 1600);
     });
 
+    let stopResult = null;
+    async function showResultPreview(blob, name) {
+      const host = $(".done-preview", root);
+      if (stopResult) { stopResult(); stopResult = null; }
+      host.innerHTML = "";
+      host.hidden = true;
+      if (/\.pdf$/i.test(name)) {
+        host.hidden = false;
+        const m = await preview();
+        stopResult = await m.pageStrip(blob, host, { max: 60, width: 120 });
+        previewStops.push(stopResult);
+      } else if (/\.(png|jpe?g|webp|gif|svg)$/i.test(name) && blob.size < 30e6) {
+        host.hidden = false;
+        host.innerHTML = `<img class="done-img" alt="Result preview" src="${resultUrl}">`;
+      }
+    }
+
     $(".again", root).addEventListener("click", () => {
+      stopPreviews();
+      stopStrip = stopResult = null;
+      previewing = null;
+      $(".preview-panel", root).hidden = true;
+      $(".done-preview", root).hidden = true;
       files = [];
       if (mod && mod.destroy) mod.destroy();
       mod = null;

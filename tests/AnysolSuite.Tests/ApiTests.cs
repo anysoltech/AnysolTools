@@ -40,6 +40,10 @@ public class ApiTests(AppFactory factory) : ApiTest(factory)
         var js = await Client.GetAsync("/app.js?v=" + m.Groups[1].Value);
         Assert.Contains("immutable", js.Headers.CacheControl?.ToString());
         Assert.Equal("no-cache", (await Client.GetAsync("/app.js")).Headers.CacheControl?.ToString());
+        using var req = new HttpRequestMessage(HttpMethod.Get, "/app.js?v=" + m.Groups[1].Value);
+        req.Headers.AcceptEncoding.ParseAdd("br");
+        var br = await Client.SendAsync(req);
+        Assert.Contains("br", br.Content.Headers.ContentEncoding);
     }
 
     [Fact]
