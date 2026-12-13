@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Anysol Suite: free PDF and image tools by Anysol Technologies</title>
-  <meta name="description" content="Merge, split, compress, convert, protect and edit PDFs and images in your browser. Built by Anysol Technologies. Files are deleted right after processing.">
+  <title>Anysol Suite: free PDF, image, text, developer and everyday tools by Anysol Technologies</title>
+  <meta name="description" content="Free online tools by Anysol Technologies: PDF and image tools, QR codes and barcodes, text and developer utilities, file converters and calculators. Files are deleted right after processing.">
   <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -37,8 +37,11 @@
   <template id="tpl-home">
     <section class="hero">
       <p class="eyebrow">By Anysol Technologies</p>
-      <h1>Every tool you need for PDFs and images, in one place</h1>
-      <p class="lead">Merge, split, compress, convert and secure your documents in a few clicks. No sign-up, nothing stored.</p>
+      <h1>Every tool you need for documents, images and everyday work</h1>
+      <p class="lead">PDFs, images, QR codes, text, developer utilities, file converters and calculators in one place. No sign-up, nothing stored.</p>
+      <div class="search-wrap">
+        <input type="search" class="tool-search" placeholder="Search tools" aria-label="Search tools" autocomplete="off">
+      </div>
     </section>
     <div class="filters" role="tablist" aria-label="Tool categories"></div>
     <div class="grid-host" aria-live="polite"></div>
@@ -86,6 +89,17 @@
             <button type="submit" class="btn primary run"></button>
           </form>
         </div>
+        <section class="result-panel" hidden aria-live="polite">
+          <div class="result-head">
+            <h2>Result</h2>
+            <div class="result-actions">
+              <button type="button" class="btn small copy">Copy</button>
+              <a class="btn small result-download" download>Download</a>
+            </div>
+          </div>
+          <pre class="result-text" hidden></pre>
+          <div class="result-media" hidden><img alt="Result preview"></div>
+        </section>
       </div>
 
       <div class="stage stage-custom" hidden>

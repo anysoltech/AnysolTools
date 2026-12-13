@@ -38,6 +38,26 @@
     code: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/>',
     scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M3 12h18"/>',
     tag: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+    count: '<path d="M4 6h16M4 12h10M4 18h7"/><path d="M17 14v6M14 17h6"/>',
+    case: '<path d="M3 18 7 6l4 12M4.5 14h5M15 11.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM17.5 11v7"/>',
+    search: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
+    braces: '<path d="M8 4H7a2 2 0 0 0-2 2v3a2 2 0 0 1-2 2 2 2 0 0 1 2 2v3a2 2 0 0 0 2 2h1M16 4h1a2 2 0 0 1 2 2v3a2 2 0 0 0 2 2 2 2 0 0 0-2 2v3a2 2 0 0 1-2 2h-1"/>',
+    binary: '<rect x="4" y="4" width="5" height="7" rx="2"/><path d="M15 4h2v7M15 11h4M7 13v7M5 20h4"/><rect x="15" y="13" width="5" height="7" rx="2"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    hash: '<path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/>',
+    key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/>',
+    token: '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 12h.01M12 12h.01M17 12h.01"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/>',
+    qr: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 14h2M14 18h2M18 18h2v2"/>',
+    barcode: '<path d="M4 5v14M7 5v14M10 5v14M13 5v14M15 5v14M18 5v14M20 5v14"/>',
+    zip: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M11 3v2h2v2h-2v2h2v2h-2v3h2"/>',
+    unzip: '<path d="M4 8h16v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM3 4h18v4H3zM12 11v6M9 14l3 3 3-3"/>',
+    list: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+    rupee: '<path d="M7 4h10M7 8h10M9 4c4 0 6 1.5 6 4.5S13 13 9 13l7 7"/>',
+    bank: '<path d="m3 9 9-5 9 5M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>',
+    calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+    percent: '<path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>',
+    ruler: '<path d="m3 17 14-14 4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2"/>',
     compare: '<rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="16" rx="1.5"/><path d="M6 9h2M6 13h2M16 9h2M16 13h2" />',
     redact: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><rect x="8" y="11" width="8" height="3" fill="currentColor"/><path d="M8 17h5"/>',
     shield: '<path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/>',
@@ -49,7 +69,13 @@
     "Edit & Sign": "var(--g-edit)", Organize: "var(--g-organize)", Optimize: "var(--g-optimize)",
     "Page Layout": "var(--g-layout)", "Convert to PDF": "var(--g-convert)",
     "Convert from PDF": "var(--g-convert2)", Security: "var(--g-security)", Images: "var(--g-images)",
+    Text: "var(--g-text)", Developer: "var(--g-dev)", "QR & Barcode": "var(--g-qr)", Files: "var(--g-files)", Calculators: "var(--g-calc)",
   };
+  // Top-level sections: the PDF groups are shown together under "PDF".
+  const PDF_GROUPS = new Set(["Edit & Sign", "Organize", "Optimize", "Page Layout", "Convert from PDF", "Convert to PDF", "Security"]);
+  const section = (g) => (PDF_GROUPS.has(g) ? "PDF" : g);
+  const allGroups = () => [...new Set(CONFIG.tools.map((t) => t.group))];
+  const sections = () => [...new Set(allGroups().map(section))];
   const icon = (t) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[t.icon] || ICONS.doc}</svg>`;
   const $ = (sel, root = document) => root.querySelector(sel);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -68,8 +94,7 @@
       app.innerHTML = '<p class="error">Could not reach the server. Please refresh.</p>';
       return;
     }
-    const groups = [...new Set(CONFIG.tools.map((t) => t.group))];
-    $("#topnav").innerHTML = groups.map((g) => `<a href="#/?g=${encodeURIComponent(g)}">${esc(g)}</a>`).join("");
+    $("#topnav").innerHTML = sections().map((g) => `<a href="#/?g=${encodeURIComponent(g)}">${esc(g)}</a>`).join("");
     window.addEventListener("hashchange", route);
     route();
   }
@@ -81,15 +106,18 @@
     const tool = m && CONFIG.tools.find((t) => t.id === m[1]);
     if (tool) return renderTool(tool);
     const g = new URLSearchParams(query || "").get("g");
-    if (g) activeGroup = g;
+    if (g) activeGroup = sections().includes(g) ? g : section(g);
     renderHome();
   }
 
   // ---------------------------------------------------------------- home
   function renderHome() {
-    document.title = `${CONFIG.app_name}: PDF and image tools by Anysol Technologies`;
+    document.title = `${CONFIG.app_name}: PDF, image, text and everyday tools by Anysol Technologies`;
     app.replaceChildren($("#tpl-home").content.cloneNode(true));
-    const groups = ["All", ...new Set(CONFIG.tools.map((t) => t.group))];
+    const groups = ["All", ...sections()];
+    const search = $(".tool-search", app);
+    search.placeholder = `Search ${CONFIG.tools.length} tools`;
+    search.addEventListener("input", drawGrid);
     const filters = $(".filters", app);
     filters.innerHTML = groups.map((g) => `<button class="chip" role="tab" aria-selected="${g === activeGroup}" data-g="${esc(g)}">${esc(g)}</button>`).join("");
     filters.addEventListener("click", (e) => {
@@ -110,12 +138,16 @@
         <h3>${esc(t.name)}</h3>
         <p>${esc(t.desc)}</p>
       </a>`;
-    const groups = activeGroup === "All" ? [...new Set(CONFIG.tools.map((t) => t.group))] : [activeGroup];
-    $(".grid-host", app).innerHTML = groups.map((g) => `
+    const q = ($(".tool-search", app)?.value || "").trim().toLowerCase();
+    const match = (t) => !q || `${t.name} ${t.desc} ${t.group}`.toLowerCase().includes(q);
+    const groups = (activeGroup === "All" || q ? allGroups() : allGroups().filter((g) => section(g) === activeGroup))
+      .filter((g) => CONFIG.tools.some((t) => t.group === g && match(t)));
+    const titled = groups.length > 1 || activeGroup === "All";
+    $(".grid-host", app).innerHTML = groups.length ? groups.map((g) => `
       <section class="group">
-        ${activeGroup === "All" ? `<h2 class="group-title"><span style="background:${GROUP_COLOR[g] || "var(--brand)"}"></span>${esc(g)}</h2>` : ""}
-        <div class="grid">${CONFIG.tools.filter((t) => t.group === g).map(tile).join("")}</div>
-      </section>`).join("");
+        ${titled ? `<h2 class="group-title"><span style="background:${GROUP_COLOR[g] || "var(--brand)"}"></span>${esc(g)}</h2>` : ""}
+        <div class="grid">${CONFIG.tools.filter((t) => t.group === g && match(t)).map(tile).join("")}</div>
+      </section>`).join("") : `<p class="no-results">No tools match "${esc(q)}".</p>`;
   }
 
   // ---------------------------------------------------------------- tool page
@@ -138,12 +170,15 @@
 
     let files = [];
     let resultUrl = null;
+    const noFiles = tool.accept.length === 0;
+    const anyFile = tool.accept.includes("*");
+    if (noFiles) $(".config", root).classList.add("nofile");
     const input = $(".file-input", root);
-    input.accept = tool.accept.join(",");
+    input.accept = anyFile ? "" : tool.accept.join(",");
     input.multiple = !!tool.multiple;
     $(".drop-title", root).textContent = tool.multiple ? "Choose files" : "Choose a file";
     $(".drop-sub", root).textContent = tool.multiple ? "or drop them here" : "or drop it here";
-    $(".drop-accept", root).textContent = `${tool.accept.map((a) => a.slice(1).toUpperCase()).join(", ")} · up to ${CONFIG.max_upload_mb} MB`;
+    $(".drop-accept", root).textContent = `${anyFile ? "Any file type" : tool.accept.map((a) => a.slice(1).toUpperCase()).join(", ")} · up to ${CONFIG.max_upload_mb} MB`;
     const help = $(".drop-help", root);
     help.textContent = tool.help || "";
     help.hidden = !tool.help;
@@ -151,7 +186,7 @@
     $(".add-more", root).hidden = !tool.multiple;
     $(".run", root).textContent = tool.cta || "Process";
 
-    const okType = (f) => tool.accept.includes("." + f.name.split(".").pop().toLowerCase());
+    const okType = (f) => anyFile || tool.accept.includes("." + f.name.split(".").pop().toLowerCase());
 
     function addFiles(list) {
       const incoming = [...list];
@@ -168,6 +203,7 @@
         return mountCustom();
       }
       drawFiles();
+      $(".result-panel", root).hidden = true;
       show("config");
       if (tool.ui === "form") loadFormFields();
       if (tool.ui === "metadata") loadMetadata();
@@ -315,9 +351,11 @@
       let ctl;
       if (o.type === "select") {
         ctl = `<select id="${id}" name="${o.name}">${o.choices.map((c) => `<option value="${esc(c.value)}" ${c.value === o.default ? "selected" : ""}>${esc(c.label)}</option>`).join("")}</select>`;
+      } else if (o.type === "textarea") {
+        ctl = `<textarea id="${id}" name="${o.name}" rows="8" spellcheck="false">${esc(o.default)}</textarea>`;
       } else {
-        const t = ["number", "password", "color"].includes(o.type) ? o.type : "text";
-        ctl = `<input id="${id}" name="${o.name}" type="${t}" value="${esc(o.default)}" ${t === "password" ? 'autocomplete="new-password"' : ""}>`;
+        const t = ["number", "password", "color", "date"].includes(o.type) ? o.type : "text";
+        ctl = `<input id="${id}" name="${o.name}" type="${t}" value="${esc(o.default)}" ${t === "password" ? 'autocomplete="new-password"' : ""} ${t === "number" ? 'step="any"' : ""}>`;
       }
       return `<div class="field" data-name="${o.name}"><label for="${id}">${esc(o.label)}</label>${ctl}${o.help ? `<span class="help">${esc(o.help)}</span>` : ""}</div>`;
     }).join("") || '<p class="muted">No options needed. Just press the button.</p>';
@@ -339,12 +377,12 @@
     });
 
     function submit(extra = {}) {
-      if (!files.length) return show("pick");
+      if (!noFiles && !files.length) return show("pick");
       alertMsg("");
       const total = files.reduce((a, f) => a + f.size, 0);
       if (total > CONFIG.max_upload_mb * 1048576) return alertMsg(`Files add up to ${fmtSize(total)}; the limit is ${CONFIG.max_upload_mb} MB.`);
       const fd = new FormData();
-      files.forEach((f) => fd.append("files", f, f.name));
+      if (!noFiles) files.forEach((f) => fd.append("files", f, f.name));
       tool.options.forEach((o) => {
         const field = optsEl.querySelector(`[data-name="${o.name}"]`);
         if (field && !field.hidden) fd.append(o.name, form.elements[o.name].value);
@@ -354,6 +392,7 @@
     }
 
     function upload(fd) {
+      if (tool.inline) return runInline(fd);
       show("work");
       const bar = $(".progress span", root);
       const title = $(".work-title", root);
@@ -394,6 +433,67 @@
       xhr.send(fd);
     }
 
+    // Tools whose result is shown on the page (text, diffs, QR codes): stay on the form so it can be tweaked and run again.
+    const runBtn = $(".run", root);
+    const panel = $(".result-panel", root);
+    let resultText = "";
+    async function runInline(fd) {
+      runBtn.disabled = true;
+      runBtn.textContent = "Working…";
+      try {
+        const res = await fetch(`/api/tools/${tool.id}`, { method: "POST", body: fd });
+        const blob = await res.blob();
+        if (!res.ok) {
+          let msg = "Something went wrong.";
+          try { msg = JSON.parse(await blob.text()).error || msg; } catch { /* keep default */ }
+          panel.hidden = true;
+          return alertMsg(msg);
+        }
+        const cd = res.headers.get("Content-Disposition") || "";
+        const m = cd.match(/filename\*=UTF-8''([^;]+)/i) || cd.match(/filename="?([^";]+)"?/i);
+        const name = m ? decodeURIComponent(m[1]) : "result";
+        if (resultUrl) URL.revokeObjectURL(resultUrl);
+        resultUrl = URL.createObjectURL(blob);
+        const dl = $(".result-download", root);
+        dl.href = resultUrl;
+        dl.download = name;
+        dl.textContent = `Download ${name.split(".").pop().toUpperCase()}`;
+        const pre = $(".result-text", root);
+        const media = $(".result-media", root);
+        const type = blob.type || "";
+        const isImage = type.startsWith("image/");
+        const isText = !isImage && /^(text\/|application\/(json|xml))/.test(type);
+        resultText = isText ? await blob.text() : "";
+        pre.hidden = !isText;
+        media.hidden = !isImage;
+        $(".copy", root).hidden = !isText;
+        if (isImage) $("img", media).src = resultUrl;
+        if (isText) {
+          const shown = resultText.length > 300000 ? resultText.slice(0, 300000) + "\n… (download for the full result)" : resultText;
+          if (tool.inline === "diff") {
+            pre.innerHTML = shown.split("\n").map((l) => l.startsWith("+ ") ? `<span class="add">${esc(l)}</span>` : l.startsWith("- ") ? `<span class="del">${esc(l)}</span>` : esc(l) + "\n").join("");
+          } else pre.textContent = shown;
+        }
+        if (!isText && !isImage) dl.click();
+        panel.hidden = false;
+        panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      } catch {
+        alertMsg("Network error. Check your connection and try again.");
+      } finally {
+        runBtn.disabled = false;
+        runBtn.textContent = tool.cta || "Process";
+      }
+    }
+    $(".copy", root).addEventListener("click", async (e) => {
+      try {
+        await navigator.clipboard.writeText(resultText);
+        e.target.textContent = "Copied";
+      } catch {
+        e.target.textContent = "Select and copy";
+      }
+      setTimeout(() => { e.target.textContent = "Copy"; }, 1600);
+    });
+
     $(".again", root).addEventListener("click", () => {
       files = [];
       if (mod && mod.destroy) mod.destroy();
@@ -402,10 +502,11 @@
       $(".fields-host", root).hidden = true;
       if (resultUrl) URL.revokeObjectURL(resultUrl);
       resultUrl = null;
-      show("pick");
+      panel.hidden = true;
+      show(noFiles ? "config" : "pick");
     });
 
-    show("pick");
+    show(noFiles ? "config" : "pick");
   }
 
   boot();
