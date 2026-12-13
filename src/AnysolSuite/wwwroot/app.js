@@ -81,6 +81,7 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fmtSize = (b) => b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(0)} KB` : `${(b / 1048576).toFixed(1)} MB`;
 
+  const V = document.querySelector('meta[name="asset-version"]')?.content || "";
   let CONFIG = null;
   let activeGroup = "All";
   const app = $("#app");
@@ -94,7 +95,21 @@
       app.innerHTML = '<p class="error">Could not reach the server. Please refresh.</p>';
       return;
     }
-    $("#topnav").innerHTML = sections().map((g) => `<a href="#/?g=${encodeURIComponent(g)}">${esc(g)}</a>`).join("");
+    $("#topnav").innerHTML = sections().map((g) => `<a href="#/?g=${encodeURIComponent(g)}" data-s="${esc(g)}">${esc(g)}</a>`).join("");
+    const menuBtn = $(".menu-btn");
+    const nav = $("#topnav");
+    menuBtn.addEventListener("click", () => {
+      const open = nav.classList.toggle("open");
+      menuBtn.setAttribute("aria-expanded", open);
+    });
+    nav.addEventListener("click", () => { nav.classList.remove("open"); menuBtn.setAttribute("aria-expanded", "false"); });
+    document.addEventListener("keydown", (e) => {
+      const s = $(".tool-search");
+      if (e.key === "/" && s && document.activeElement !== s && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) {
+        e.preventDefault();
+        s.focus();
+      }
+    });
     window.addEventListener("hashchange", route);
     route();
   }
@@ -115,25 +130,33 @@
     document.title = `${CONFIG.app_name}: PDF, image, text and everyday tools by Anysol Technologies`;
     app.replaceChildren($("#tpl-home").content.cloneNode(true));
     const groups = ["All", ...sections()];
+    $(".tool-count", app).textContent = CONFIG.tools.length;
+    const count = (g) => g === "All" ? CONFIG.tools.length : CONFIG.tools.filter((t) => section(t.group) === g).length;
     const search = $(".tool-search", app);
     search.placeholder = `Search ${CONFIG.tools.length} tools`;
     search.addEventListener("input", drawGrid);
     const filters = $(".filters", app);
-    filters.innerHTML = groups.map((g) => `<button class="chip" role="tab" aria-selected="${g === activeGroup}" data-g="${esc(g)}">${esc(g)}</button>`).join("");
+    filters.innerHTML = groups.map((g) => `<button class="chip" role="tab" aria-selected="${g === activeGroup}" data-g="${esc(g)}">${esc(g)}<span class="chip-n">${count(g)}</span></button>`).join("");
     filters.addEventListener("click", (e) => {
       const b = e.target.closest(".chip");
       if (!b) return;
       activeGroup = b.dataset.g;
       filters.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-selected", c === b));
+      markNav();
       drawGrid();
     });
     drawGrid();
     window.scrollTo(0, 0);
   }
 
+  function markNav() {
+    document.querySelectorAll("#topnav a").forEach((a) => a.classList.toggle("active", a.dataset.s === activeGroup));
+  }
+
   function drawGrid() {
+    markNav();
     const tile = (t) => `
-      <a class="tile" href="#/tool/${t.id}">
+      <a class="tile" href="#/tool/${t.id}" style="--c:${GROUP_COLOR[t.group] || "var(--brand)"}">
         <span class="tool-icon" style="--c:${GROUP_COLOR[t.group] || "var(--brand)"}">${icon(t)}</span>
         <h3>${esc(t.name)}</h3>
         <p>${esc(t.desc)}</p>
@@ -145,7 +168,7 @@
     const titled = groups.length > 1 || activeGroup === "All";
     $(".grid-host", app).innerHTML = groups.length ? groups.map((g) => `
       <section class="group">
-        ${titled ? `<h2 class="group-title"><span style="background:${GROUP_COLOR[g] || "var(--brand)"}"></span>${esc(g)}</h2>` : ""}
+        ${titled ? `<h2 class="group-title"><span style="background:${GROUP_COLOR[g] || "var(--brand)"}"></span>${esc(g)}<small>${CONFIG.tools.filter((t) => t.group === g && match(t)).length}</small></h2>` : ""}
         <div class="grid">${CONFIG.tools.filter((t) => t.group === g && match(t)).map(tile).join("")}</div>
       </section>`).join("") : `<p class="no-results">No tools match "${esc(q)}".</p>`;
   }
@@ -220,7 +243,7 @@
       };
       try {
         if (!mod) {
-          const m = await import(`/ui/${tool.ui}.mjs`);
+          const m = await import(`/ui/${tool.ui}.mjs?v=${V}`);
           mod = await m.mount(ctx);
         } else {
           mod.setFiles(files);

@@ -1,4 +1,4 @@
-# Anysol Suite
+# Anysol Tools
 
 PDF and image tools in the browser, built by **Anysol Technologies**. Stateless: no
 database, no accounts, no stored files. Each upload is processed in its own
@@ -110,7 +110,7 @@ The Tesseract native libraries ship for Windows only, so OCR is hidden on Linux 
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `APP_NAME` | `Anysol Suite` | Name shown in page titles |
+| `APP_NAME` | `Anysol Tools` | Name shown in page titles |
 | `MAX_UPLOAD_MB` | `100` | Max total upload size per request (web.config allows up to 230 MB) |
 | `MAX_FILES` | `30` | Max files per request |
 | `MAX_CONCURRENT_JOBS` | 2 × CPU cores | Jobs processed at once; extra requests wait |

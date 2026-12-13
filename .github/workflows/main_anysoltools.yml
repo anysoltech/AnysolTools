@@ -1,4 +1,4 @@
-# Build, test and deploy Anysol Suite (ASP.NET Core, .NET 10) to the Windows
+# Build, test and deploy Anysol Tools (ASP.NET Core, .NET 10) to the Windows
 # Azure Web App "anysoltools" (runtime stack: .NET 10 LTS).
 # Docs: https://github.com/Azure/webapps-deploy
 

@@ -409,7 +409,7 @@ public static partial class Extras
                 tif.SetField(TiffTag.RESOLUTIONUNIT, ResUnit.INCH);
                 tif.SetField(TiffTag.SUBFILETYPE, FileType.PAGE);
                 tif.SetField(TiffTag.PAGENUMBER, i, n);
-                tif.SetField(TiffTag.SOFTWARE, "Anysol Suite");
+                tif.SetField(TiffTag.SOFTWARE, "Anysol Tools");
                 var px = bmp.GetPixelSpan();
                 var bpp = bmp.BytesPerPixel;
                 if (mode == "bw")
