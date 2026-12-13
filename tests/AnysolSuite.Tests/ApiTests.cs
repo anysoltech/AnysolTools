@@ -29,6 +29,20 @@ public class ApiTests(AppFactory factory) : ApiTest(factory)
     }
 
     [Fact]
+    public async Task Browser_tools_are_listed_and_never_run_on_the_server()
+    {
+        var json = JsonDocument.Parse(await Client.GetStringAsync("/api/config")).RootElement;
+        var apps = json.GetProperty("tools").EnumerateArray()
+            .Where(t => t.TryGetProperty("ui", out var u) && u.GetString() == "app").ToList();
+        Assert.Contains(apps, t => t.GetProperty("id").GetString() == "compare-files");
+        Assert.True(apps.Count >= 7);
+        foreach (var t in apps) // each has its browser module
+            Assert.True((await Client.GetAsync($"/ui/apps/{t.GetProperty("mode").GetString()}.mjs")).IsSuccessStatusCode);
+        var r = await Client.PostAsync("/api/tools/regex-tester", new FormUrlEncodedContent([]));
+        Assert.Equal(400, (int)r.StatusCode);
+    }
+
+    [Fact]
     public async Task Assets_are_versioned_so_browsers_never_use_stale_files()
     {
         var page = await Client.GetAsync("/");

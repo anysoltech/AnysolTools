@@ -356,6 +356,7 @@ public static class Registry
                 Accept = ImageTypes, Multiple = true, Cta = "Extract text" },
         };
         tools.AddRange(Utilities());
+        tools.AddRange(BrowserApps());
         var langs = Optimize.OcrLanguages();
         if (langs.Count > 0)
         {
@@ -378,6 +379,29 @@ public static class Registry
     private static Choice[] YesNo(string yes = "Yes", string no = "No") => C(("yes", yes), ("no", no));
 
     /// <summary>Tools beyond PDF and images: text, developer, QR and barcodes, files, calculators.</summary>
+    /// <summary>Tools that run entirely in the browser (wwwroot/ui/apps/{Mode}.mjs): nothing is uploaded
+    /// and the server does no work for them.</summary>
+    private static IEnumerable<ToolDef> BrowserApps()
+    {
+        static string InBrowser(ToolContext _) => throw new ToolException("This tool runs in your browser.");
+        ToolDef App(string id, string name, string group, string icon, string mode, string desc) =>
+            new() { Id = id, Name = name, Group = group, Icon = icon, Run = InBrowser, Ui = "app", Mode = mode, Desc = desc, Accept = None };
+        yield return App("compare-files", "Compare Files & Folders", "Files", "diff2", "compare",
+            "Side-by-side compare of text, code, PDF, Word and Excel files, whole folders or ZIPs, and images. Merge changes either way.");
+        yield return App("regex-tester", "Regex Tester", "Developer", "regex", "regex",
+            "Test regular expressions live: highlighted matches, groups and a replace preview.");
+        yield return App("color-converter", "Color Converter", "Developer", "palette", "color",
+            "Convert HEX, RGB, HSL and CMYK, get tints and shades, and check text contrast for accessibility.");
+        yield return App("base-converter", "Number Base Converter", "Developer", "binary", "base",
+            "Convert between binary, octal, decimal, hex and any base, and turn text into binary or hex.");
+        yield return App("number-to-words", "Number to Words", "Calculators", "words", "numwords",
+            "Write amounts in words for cheques and invoices, in lakh and crore or million and billion.");
+        yield return App("sip-calculator", "SIP Calculator", "Calculators", "growth", "sip",
+            "Estimate the growth of a SIP, step-up SIP or lump sum investment, year by year.");
+        yield return App("crop-image", "Crop & Flip Image", "Images", "crop2", "cropimage",
+            "Crop with preset ratios such as passport size, rotate, flip and resize, then save as JPG, PNG or WebP.");
+    }
+
     private static IEnumerable<ToolDef> Utilities()
     {
         // ---------------- Text

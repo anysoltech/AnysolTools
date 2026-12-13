@@ -75,6 +75,56 @@ app.Use(async (ctx, next) =>
     }
     await next();
 });
+// Versioned scripts and styles are compressed once, at the highest Brotli/gzip level, and kept in
+// memory (well under 2 MB in all), so repeat requests cost no CPU and download as small as possible.
+var packed = new System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<Task<byte[]>>>();
+var packTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".js", ".mjs", ".css", ".svg", ".json", ".html", ".txt", ".map" };
+async Task<byte[]> Pack(Microsoft.Extensions.FileProviders.IFileInfo file, string enc)
+{
+    await using var src = file.CreateReadStream();
+    using var ms = new MemoryStream();
+    await using (Stream z = enc == "br"
+        ? new System.IO.Compression.BrotliStream(ms, System.IO.Compression.CompressionLevel.SmallestSize, leaveOpen: true)
+        : new System.IO.Compression.GZipStream(ms, System.IO.Compression.CompressionLevel.SmallestSize, leaveOpen: true))
+        await src.CopyToAsync(z);
+    return ms.ToArray();
+}
+app.Use(async (ctx, next) =>
+{
+    var path = ctx.Request.Path.Value ?? "";
+    if ((HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method)) && ctx.Request.Query.ContainsKey("v")
+        && packTypes.Contains(Path.GetExtension(path)) && !path.Contains("..", StringComparison.Ordinal))
+    {
+        var accept = ctx.Request.Headers.AcceptEncoding.ToString();
+        var enc = accept.Contains("br", StringComparison.OrdinalIgnoreCase) ? "br"
+            : accept.Contains("gzip", StringComparison.OrdinalIgnoreCase) ? "gzip" : null;
+        var file = app.Environment.WebRootFileProvider.GetFileInfo(path);
+        if (enc is not null && file.Exists && !file.IsDirectory && file.Length < 8 * 1024 * 1024)
+        {
+            var bytes = await packed.GetOrAdd(enc + path, _ => new Lazy<Task<byte[]>>(() => Pack(file, enc))).Value;
+            if (!types.TryGetContentType(path, out var ctype)) ctype = "application/octet-stream";
+            ctx.Response.ContentType = ctype;
+            ctx.Response.Headers.ContentEncoding = enc;
+            ctx.Response.Headers.Vary = "Accept-Encoding";
+            ctx.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+            ctx.Response.ContentLength = bytes.Length;
+            if (HttpMethods.IsGet(ctx.Request.Method)) await ctx.Response.Body.WriteAsync(bytes);
+            return;
+        }
+    }
+    await next();
+});
+// Warm the cache for the files every visit needs, in the background, so no visitor waits for compression.
+app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
+{
+    foreach (var f in new[] { "/app.js", "/styles.css", "/ui/preview.mjs", "/vendor/pdfjs/pdf.min.mjs", "/vendor/pdfjs/pdf.worker.min.mjs" })
+        foreach (var enc in new[] { "br", "gzip" })
+        {
+            var file = app.Environment.WebRootFileProvider.GetFileInfo(f);
+            if (!file.Exists) continue;
+            try { await packed.GetOrAdd(enc + f, _ => new Lazy<Task<byte[]>>(() => Pack(file, enc))).Value; } catch { /* served uncompressed-cached later */ }
+        }
+}));
 app.UseStaticFiles(new StaticFileOptions
 {
     ContentTypeProvider = types,
