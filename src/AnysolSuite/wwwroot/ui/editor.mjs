@@ -132,7 +132,7 @@ export async function mount(ctx) {
         : /serif/.test(r.fam) && !/sans/.test(r.fam) || /times|georgia|garamond|cambria|book|roman|minion/i.test(name) ? "times" : "helvetica";
       const font = serif === "courier" ? "courier" : serif + (bold ? "-bold" : "");
       const top = r.base - r.asc * r.fh, bottom = r.base - r.desc * r.fh;
-      return { key: String(i), text: r.str.replace(/\s+$/, ""), x: r.x, y: top, w: r.w, h: bottom - top, base: r.base, size: r.fh, font };
+      return { key: String(i), text: r.str.replace(/\s+$/, ""), x: r.x, y: top, w: r.w, h: bottom - top, base: r.base, size: r.fh, font, italic: /italic|oblique|-it$|-it,/i.test(name), pdffont: name, fam: r.font };
     });
     p.runsEl.innerHTML = p.runs.map((r) => `<div class="ed-run" data-key="${r.key}" title="Click to edit" style="left:${(r.x / p.wPt) * 100}%;top:${(r.y / p.hPt) * 100}%;width:${(r.w / p.wPt) * 100}%;height:${(r.h / p.hPt) * 100}%"></div>`).join("");
   }
@@ -169,7 +169,8 @@ export async function mount(ctx) {
     const it = {
       id: seq++, page: pageIdx, type: "textedit", run: key,
       x: r.x / p.wPt, y: r.y / p.hPt, w: r.w / p.wPt, h: r.h / p.hPt, base: r.base / p.hPt,
-      size: r.size / p.hPt, text: r.text, orig: r.text, font: r.font, color: ink, bg,
+      size: r.size / p.hPt, text: r.text, orig: r.text, font: r.font, italic: r.italic, color: ink, bg,
+      pdffont: r.pdffont, fam: r.pdffont ? r.fam : null, // the PDF's own font, used when it has every character
     };
     items.push(it);
     selected = it.id;
@@ -248,7 +249,7 @@ export async function mount(ctx) {
     else if (it.type === "highlight") it.fill = colorIn.value;
     else if (it.type !== "whiteout" && it.type !== "image") it.stroke = colorIn.value;
   }));
-  fontIn.addEventListener("change", () => updateSelected((it) => { if (it.type === "text" || it.type === "textedit") it.font = fontIn.value; }));
+  fontIn.addEventListener("change", () => updateSelected((it) => { if (it.type === "text" || it.type === "textedit") { it.font = fontIn.value; it.pdffont = it.fam = null; } }));
   sizeIn.addEventListener("change", () => updateSelected((it) => {
     if (it.type === "text" || it.type === "textedit") it.size = Number(sizeIn.value) / pages[it.page].hPt;
   }));
@@ -320,8 +321,9 @@ export async function mount(ctx) {
       el.style.fontSize = `calc(var(--ph) * ${it.size})`;
       el.style.color = it.color;
       el.style.background = it.bg;
-      el.style.fontFamily = FONTS[it.font];
-      el.style.fontWeight = it.font.endsWith("bold") ? "700" : "400";
+      el.style.fontFamily = it.fam ? `"${it.fam}", ${FONTS[it.font]}` : FONTS[it.font];
+      el.style.fontWeight = it.fam ? "400" : it.font.endsWith("bold") ? "700" : "400";
+      el.style.fontStyle = it.italic && !it.fam ? "italic" : "normal";
       el.addEventListener("dblclick", () => editText(el, it));
       el.addEventListener("pointerdown", (e) => {
         if (el.isContentEditable) return;
@@ -530,7 +532,7 @@ export async function mount(ctx) {
     if (!items.length) return ctx.error(signMode ? "Place your signature on the page first." : "Add at least one edit first.");
     const edits = items.map((it) => {
       const out = { ...it };
-      delete out.id; delete out.run; delete out.orig; delete out.touched;
+      delete out.id; delete out.run; delete out.orig; delete out.touched; delete out.fam;
       if (out.type === "text") out.size = it.size; // fraction of page height
       return out;
     });
