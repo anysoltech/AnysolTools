@@ -5,6 +5,8 @@ namespace AnysolSuite.Tools;
 public static class Registry
 {
     private static readonly string[] Pdf = [".pdf"];
+    private static readonly string[] None = [];
+    private static readonly string[] Any = ["*"];
     private static readonly string[] ImageTypes = [".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".tif", ".tiff"];
 
     private static readonly Choice[] SizeChoices =
@@ -353,6 +355,7 @@ public static class Registry
                 Desc = "Copy the text out of photos, screenshots and scans with OCR.",
                 Accept = ImageTypes, Multiple = true, Cta = "Extract text" },
         };
+        tools.AddRange(Utilities());
         var langs = Optimize.OcrLanguages();
         if (langs.Count > 0)
         {
@@ -369,6 +372,276 @@ public static class Registry
             ];
         }
         return tools;
+    }
+
+
+    private static Choice[] YesNo(string yes = "Yes", string no = "No") => C(("yes", yes), ("no", no));
+
+    /// <summary>Tools beyond PDF and images: text, developer, QR and barcodes, files, calculators.</summary>
+    private static IEnumerable<ToolDef> Utilities()
+    {
+        // ---------------- Text
+        yield return new() { Id = "word-counter", Name = "Word Counter", Group = "Text", Icon = "count", Run = TextTools.WordCount, Inline = "text",
+            Desc = "Count words, characters, sentences and paragraphs, with reading time and top keywords.",
+            Accept = None, Cta = "Count", Options = [Opt("text", "Your text", "textarea")] };
+        yield return new() { Id = "case-converter", Name = "Case Converter", Group = "Text", Icon = "case", Run = TextTools.ChangeCase, Inline = "text",
+            Desc = "Switch text to UPPER, lower, Title, Sentence, camelCase, snake_case and more.",
+            Accept = None, Cta = "Convert", Options =
+            [
+                Opt("text", "Your text", "textarea"),
+                Opt("mode", "Convert to", "select", "upper", C(("upper", "UPPER CASE"), ("lower", "lower case"), ("title", "Title Case"),
+                    ("sentence", "Sentence case"), ("camel", "camelCase"), ("pascal", "PascalCase"), ("snake", "snake_case"),
+                    ("kebab", "kebab-case"), ("constant", "CONSTANT_CASE"), ("alternating", "aLtErNaTiNg"), ("invert", "iNVERT cASE"))),
+            ] };
+        yield return new() { Id = "text-diff", Name = "Compare Text", Group = "Text", Icon = "compare", Run = TextTools.Diff, Inline = "diff",
+            Desc = "See what changed between two versions of a text, line by line.",
+            Accept = None, Cta = "Compare", Options =
+            [
+                Opt("text_a", "Original text", "textarea"), Opt("text_b", "Changed text", "textarea"),
+                Opt("ignore_case", "Ignore upper/lower case", "select", "no", YesNo()),
+                Opt("ignore_space", "Ignore extra spaces", "select", "no", YesNo()),
+            ] };
+        yield return new() { Id = "line-tools", Name = "Sort & Clean Lines", Group = "Text", Icon = "reorder", Run = TextTools.Lines, Inline = "text",
+            Desc = "Sort lines, remove duplicates or blanks, trim, reverse, shuffle, number or join them.",
+            Accept = None, Cta = "Apply", Options =
+            [
+                Opt("text", "Your lines", "textarea"),
+                Opt("action", "Action", "select", "sort", C(("sort", "Sort A to Z"), ("sort_desc", "Sort Z to A"), ("sort_num", "Sort by number"),
+                    ("sort_len", "Sort by length"), ("dedupe", "Remove duplicate lines"), ("remove_empty", "Remove empty lines"),
+                    ("trim", "Trim spaces"), ("reverse", "Reverse order"), ("shuffle", "Shuffle randomly"), ("number", "Number the lines"),
+                    ("join", "Join into one line"))),
+                Opt("separator", "Join with", def: ", ", help: "Use \\n for a new line or \\t for a tab", showIf: ("action", ["join"])),
+                Opt("ignore_case", "Ignore upper/lower case", "select", "yes", YesNo(), showIf: ("action", ["sort", "sort_desc", "dedupe", "sort_num", "sort_len"])),
+            ] };
+        yield return new() { Id = "find-replace", Name = "Find & Replace", Group = "Text", Icon = "search", Run = TextTools.FindReplace, Inline = "text",
+            Desc = "Replace words or patterns across a whole text at once, with optional regular expressions.",
+            Accept = None, Cta = "Replace all", Options =
+            [
+                Opt("text", "Your text", "textarea"), Opt("find", "Find"), Opt("replace", "Replace with"),
+                Opt("match_case", "Match case", "select", "no", YesNo()),
+                Opt("whole_word", "Whole words only", "select", "no", YesNo()),
+                Opt("regex", "Regular expression", "select", "no", YesNo(), help: "With Yes, use $1, $2 in the replacement for groups"),
+            ] };
+        yield return new() { Id = "lorem-ipsum", Name = "Lorem Ipsum Generator", Group = "Text", Icon = "text", Run = TextTools.LoremIpsum, Inline = "text",
+            Desc = "Generate placeholder text for designs and mock-ups.",
+            Accept = None, Cta = "Generate", Options =
+            [
+                Opt("count", "How many", "number", "3"),
+                Opt("unit", "Of", "select", "paragraphs", C(("paragraphs", "Paragraphs"), ("sentences", "Sentences"), ("words", "Words"))),
+                Opt("start_lorem", "Start with \"Lorem ipsum…\"", "select", "yes", YesNo()),
+            ] };
+
+        // ---------------- Developer
+        yield return new() { Id = "json-formatter", Name = "JSON Formatter", Group = "Developer", Icon = "braces", Run = DevTools.Json, Inline = "text",
+            Desc = "Pretty-print, minify, sort or validate JSON, with clear error positions.",
+            Accept = None, Cta = "Format JSON", Options =
+            [
+                Opt("text", "JSON", "textarea"),
+                Opt("action", "Action", "select", "format", C(("format", "Format (2 spaces)"), ("format4", "Format (4 spaces)"), ("minify", "Minify"), ("validate", "Validate only"))),
+                Opt("sort_keys", "Sort keys A to Z", "select", "no", YesNo(), showIf: ("action", ["format", "format4", "minify"])),
+            ] };
+        yield return new() { Id = "xml-formatter", Name = "XML Formatter", Group = "Developer", Icon = "code", Run = DevTools.Xml, Inline = "text",
+            Desc = "Indent or minify XML and check that it is well formed.",
+            Accept = None, Cta = "Format XML", Options =
+            [
+                Opt("text", "XML", "textarea"),
+                Opt("action", "Action", "select", "format", C(("format", "Format"), ("minify", "Minify"))),
+            ] };
+        yield return new() { Id = "base64", Name = "Base64 Encode / Decode", Group = "Developer", Icon = "binary", Run = DevTools.Base64, Inline = "text",
+            Desc = "Encode text to Base64 or decode it back, including data: URLs and files hidden in Base64.",
+            Accept = None, Cta = "Convert", Options =
+            [
+                Opt("action", "Action", "select", "encode", C(("encode", "Encode"), ("decode", "Decode"))),
+                Opt("text", "Text", "textarea"),
+                Opt("variant", "Alphabet", "select", "standard", C(("standard", "Standard"), ("url", "URL-safe (no padding)")), showIf: ("action", ["encode"])),
+            ] };
+        yield return new() { Id = "url-encoder", Name = "URL Encode / Decode", Group = "Developer", Icon = "link", Run = DevTools.UrlEncode, Inline = "text",
+            Desc = "Percent-encode text for URLs and query strings, or decode it.",
+            Accept = None, Cta = "Convert", Options =
+            [
+                Opt("action", "Action", "select", "encode", C(("encode", "Encode a value"), ("encode_url", "Clean up a full URL"), ("decode", "Decode"))),
+                Opt("text", "Text", "textarea"),
+            ] };
+        yield return new() { Id = "hash-generator", Name = "Hash Generator", Group = "Developer", Icon = "hash", Run = DevTools.HashText, Inline = "text",
+            Desc = "MD5, SHA-1, SHA-256, SHA-384 and SHA-512 of any text, with optional HMAC key.",
+            Accept = None, Cta = "Generate hashes", Options =
+            [
+                Opt("text", "Text", "textarea"), Opt("hmac_key", "HMAC secret key (optional)", "password"),
+                Opt("case", "Letters", "select", "lower", C(("lower", "lowercase"), ("upper", "UPPERCASE"))),
+            ] };
+        yield return new() { Id = "uuid-generator", Name = "UUID Generator", Group = "Developer", Icon = "key", Run = DevTools.Uuid, Inline = "text",
+            Desc = "Create random v4 or time-ordered v7 UUIDs (GUIDs), up to 1,000 at once.",
+            Accept = None, Cta = "Generate", Options =
+            [
+                Opt("count", "How many", "number", "5"),
+                Opt("version", "Version", "select", "v4", C(("v4", "v4 (random)"), ("v7", "v7 (time-ordered)"))),
+                Opt("format", "Format", "select", "standard", C(("standard", "Standard"), ("upper", "UPPERCASE"), ("nohyphen", "No hyphens"), ("braces", "{With braces}"))),
+            ] };
+        yield return new() { Id = "jwt-decoder", Name = "JWT Decoder", Group = "Developer", Icon = "token", Run = DevTools.Jwt, Inline = "text",
+            Desc = "Read the header and claims of a JSON Web Token, with expiry shown as a date.",
+            Accept = None, Cta = "Decode", Options = [Opt("token", "Token", "textarea")] };
+        yield return new() { Id = "timestamp-converter", Name = "Timestamp Converter", Group = "Developer", Icon = "clock", Run = DevTools.Timestamp, Inline = "text",
+            Desc = "Convert Unix timestamps and dates, and see the time in India, Dubai, London, New York and more.",
+            Accept = None, Cta = "Convert", Options =
+            [
+                Opt("value", "Timestamp or date", def: "now", help: "e.g. 1767225600, 1767225600000 or 2026-01-01 10:30"),
+            ] };
+        yield return new() { Id = "password-generator", Name = "Password Generator", Group = "Developer", Icon = "lock", Run = DevTools.Password, Inline = "text",
+            Desc = "Create strong random passwords with the characters you choose.",
+            Accept = None, Cta = "Generate", Options =
+            [
+                Opt("length", "Length", "number", "16"), Opt("count", "How many", "number", "5"),
+                Opt("upper", "Capital letters (A-Z)", "select", "yes", YesNo()), Opt("lower", "Small letters (a-z)", "select", "yes", YesNo()),
+                Opt("digits", "Numbers (0-9)", "select", "yes", YesNo()), Opt("symbols", "Symbols (!@#…)", "select", "yes", YesNo()),
+                Opt("ambiguous", "Look-alike characters (I, l, 1, O, 0)", "select", "exclude", C(("exclude", "Leave out"), ("include", "Allow"))),
+            ] };
+        yield return new() { Id = "csv-json", Name = "CSV ⇄ JSON", Group = "Developer", Icon = "convert", Run = DevTools.CsvJson, Inline = "text",
+            Desc = "Turn CSV into JSON, or a JSON array into CSV, with automatic delimiter detection.",
+            Accept = None, Cta = "Convert", Options =
+            [
+                Opt("action", "Direction", "select", "csv2json", C(("csv2json", "CSV to JSON"), ("json2csv", "JSON to CSV"))),
+                Opt("text", "Data", "textarea"),
+                Opt("delimiter", "Delimiter", "select", "auto", C(("auto", "Detect automatically"), ("comma", "Comma"), ("semicolon", "Semicolon"), ("tab", "Tab"), ("pipe", "Pipe |"))),
+                Opt("header", "First row is the header", "select", "yes", YesNo(), showIf: ("action", ["csv2json"])),
+                Opt("types", "Numbers and true/false as values", "select", "yes", YesNo("Yes", "No, keep everything as text"), showIf: ("action", ["csv2json"])),
+            ] };
+
+        // ---------------- QR & Barcode
+        var colours = new[] { Opt("fg", "Colour", "color", "#000000"), Opt("bg", "Background", "color", "#ffffff") };
+        var fileFormat = Opt("file_format", "File type", "select", "png", C(("png", "PNG"), ("svg", "SVG (vector, for print)"), ("jpg", "JPG")));
+        yield return new() { Id = "qr-code", Name = "QR Code Generator", Group = "QR & Barcode", Icon = "qr", Run = CodeTools.Qr, Inline = "image",
+            Desc = "Make QR codes for links, Wi-Fi, UPI payments, WhatsApp, contacts, email, SMS or any text.",
+            Accept = None, Cta = "Create QR code", Options =
+            [
+                Opt("kind", "QR code for", "select", "url", C(("url", "Website link"), ("text", "Plain text"), ("wifi", "Wi-Fi network"),
+                    ("upi", "UPI payment"), ("whatsapp", "WhatsApp chat"), ("vcard", "Contact card (vCard)"), ("email", "Email"),
+                    ("phone", "Phone call"), ("sms", "SMS"))),
+                Opt("url", "Web address", def: "https://", showIf: ("kind", ["url", "vcard"])),
+                Opt("text", "Text", "textarea", showIf: ("kind", ["text"])),
+                Opt("wifi_ssid", "Network name (SSID)", showIf: ("kind", ["wifi"])),
+                Opt("wifi_password", "Wi-Fi password", showIf: ("kind", ["wifi"])),
+                Opt("wifi_security", "Security", "select", "WPA", C(("WPA", "WPA / WPA2 / WPA3"), ("WEP", "WEP"), ("nopass", "None (open)")), showIf: ("kind", ["wifi"])),
+                Opt("wifi_hidden", "Hidden network", "select", "no", YesNo(), showIf: ("kind", ["wifi"])),
+                Opt("upi_id", "UPI ID", help: "e.g. business@okhdfcbank", showIf: ("kind", ["upi"])),
+                Opt("upi_name", "Payee name", showIf: ("kind", ["upi"])),
+                Opt("upi_amount", "Amount in ₹ (optional)", "number", showIf: ("kind", ["upi"])),
+                Opt("upi_note", "Note (optional)", showIf: ("kind", ["upi"])),
+                Opt("vc_name", "Full name", showIf: ("kind", ["vcard"])),
+                Opt("vc_company", "Company", showIf: ("kind", ["vcard"])),
+                Opt("vc_title", "Job title", showIf: ("kind", ["vcard"])),
+                Opt("vc_address", "Address", showIf: ("kind", ["vcard"])),
+                Opt("phone", "Phone number", help: "With country code, e.g. +91 98xxxxxxxx", showIf: ("kind", ["phone", "sms", "whatsapp", "vcard"])),
+                Opt("sms_body", "Message (optional)", showIf: ("kind", ["sms", "whatsapp"])),
+                Opt("email_to", "Email address", showIf: ("kind", ["email", "vcard"])),
+                Opt("email_subject", "Subject", showIf: ("kind", ["email"])),
+                Opt("email_body", "Message", showIf: ("kind", ["email"])),
+                Opt("size", "Size", "select", "512", C(("256", "Small (256 px)"), ("512", "Medium (512 px)"), ("1024", "Large (1024 px)"), ("2048", "Print (2048 px)"))),
+                Opt("ecc", "Error correction", "select", "M", C(("L", "Low (7%)"), ("M", "Medium (15%)"), ("Q", "High (25%)"), ("H", "Highest (30%)"))),
+                Opt("margin", "Quiet zone (modules)", "number", "2"),
+                colours[0], colours[1], fileFormat,
+            ] };
+        yield return new() { Id = "barcode", Name = "Barcode Generator", Group = "QR & Barcode", Icon = "barcode", Run = CodeTools.Barcode, Inline = "image",
+            Desc = "Create Code 128, EAN-13, UPC-A, Code 39, ITF, Data Matrix and PDF417 barcodes.",
+            Accept = None, Cta = "Create barcode", Options =
+            [
+                Opt("format", "Barcode type", "select", "code128", C(("code128", "Code 128 (letters and numbers)"), ("ean13", "EAN-13 (retail, 12-13 digits)"),
+                    ("upca", "UPC-A (retail US, 11-12 digits)"), ("ean8", "EAN-8 (7-8 digits)"), ("code39", "Code 39"), ("itf", "ITF (even digits)"),
+                    ("datamatrix", "Data Matrix (2D)"), ("pdf417", "PDF417 (2D)"))),
+                Opt("text", "Value", def: "ANYSOL-0001"),
+                Opt("width", "Width (px)", "number", "600"),
+                Opt("height", "Bar height (px)", "number", "160"),
+                Opt("show_text", "Print the value under the bars", "select", "yes", YesNo()),
+                colours[0], colours[1], fileFormat,
+            ] };
+        yield return new() { Id = "scan-code", Name = "Scan QR / Barcode", Group = "QR & Barcode", Icon = "scan", Run = CodeTools.Scan, Inline = "text",
+            Desc = "Read QR codes and barcodes from photos or screenshots.",
+            Accept = ImageTypes, Multiple = true, Cta = "Read codes" };
+
+        // ---------------- Files
+        yield return new() { Id = "zip-files", Name = "Create ZIP", Group = "Files", Icon = "zip", Run = FileTools.Zip,
+            Desc = "Bundle any files into one ZIP archive.",
+            Accept = Any, Multiple = true, Cta = "Create ZIP", Options =
+            [
+                Opt("name", "Archive name", def: "archive"),
+                Opt("level", "Compression", "select", "optimal", C(("optimal", "Balanced"), ("smallest", "Smallest file"), ("fastest", "Fastest"), ("store", "No compression"))),
+            ] };
+        yield return new() { Id = "unzip", Name = "Extract ZIP", Group = "Files", Icon = "unzip", Run = FileTools.Unzip,
+            Desc = "Open a ZIP archive and get the file inside, or a clean copy of everything in it.",
+            Accept = [".zip"], Cta = "Extract" };
+        yield return new() { Id = "zip-contents", Name = "View ZIP Contents", Group = "Files", Icon = "list", Run = FileTools.ListZip, Inline = "text",
+            Desc = "List every file in a ZIP with its size and date, without extracting it.",
+            Accept = [".zip"], Cta = "List files" };
+        yield return new() { Id = "file-checksum", Name = "File Checksum", Group = "Files", Icon = "hash", Run = DevTools.FileChecksum, Inline = "text",
+            Desc = "Get MD5, SHA-1, SHA-256 and SHA-512 of any file and check a download against its published hash.",
+            Accept = Any, Multiple = true, Cta = "Calculate", Options =
+            [
+                Opt("expected", "Expected checksum (optional)", help: "Paste the published hash to verify the file"),
+            ] };
+        yield return new() { Id = "csv-to-excel", Name = "CSV to Excel", Group = "Files", Icon = "sheet", Run = FileTools.CsvToExcel,
+            Desc = "Turn CSV or TSV files into a formatted Excel workbook, one sheet per file.",
+            Accept = [".csv", ".tsv", ".txt"], Multiple = true, Cta = "Create Excel", Options =
+            [
+                Opt("header", "First row is a header", "select", "yes", YesNo("Yes (bold, frozen, with filters)", "No")),
+            ] };
+        yield return new() { Id = "excel-to-csv", Name = "Excel to CSV", Group = "Files", Icon = "sheet", Run = FileTools.ExcelToCsv,
+            Desc = "Export every sheet of an Excel workbook as CSV.",
+            Accept = [".xlsx", ".xlsm"], Cta = "Convert to CSV", Options =
+            [
+                Opt("delimiter", "Delimiter", "select", "comma", C(("comma", "Comma"), ("semicolon", "Semicolon"), ("tab", "Tab (TSV)"))),
+            ] };
+        yield return new() { Id = "markdown-to-html", Name = "Markdown to HTML", Group = "Files", Icon = "code", Run = FileTools.MarkdownToHtml,
+            Desc = "Turn Markdown, with tables and task lists, into a clean, styled HTML page.",
+            Accept = None, Cta = "Create HTML", Options = [Opt("text", "Markdown", "textarea")] };
+
+        // ---------------- Calculators
+        yield return new() { Id = "gst-calculator", Name = "GST Calculator", Group = "Calculators", Icon = "rupee", Run = Calculators.Gst, Inline = "text",
+            Desc = "Add or remove GST with the CGST, SGST and IGST split, and optional cess.",
+            Accept = None, Cta = "Calculate", Options =
+            [
+                Opt("amount", "Amount (₹)", "number", "10000"),
+                Opt("rate", "GST rate (%)", "number", "18", help: "Main slabs are 5%, 18% and 40%; also 0.25% and 3%"),
+                Opt("mode", "The amount", "select", "add", C(("add", "Excludes GST (add GST)"), ("remove", "Includes GST (remove GST)"))),
+                Opt("supply", "Supply", "select", "intra", C(("intra", "Within the state (CGST + SGST)"), ("inter", "To another state (IGST)"))),
+                Opt("cess", "Cess (%)", "number", "0"),
+            ] };
+        yield return new() { Id = "emi-calculator", Name = "Loan EMI Calculator", Group = "Calculators", Icon = "bank", Run = Calculators.Emi, Inline = "text",
+            Desc = "Work out the monthly EMI, total interest and a year-by-year repayment schedule.",
+            Accept = None, Cta = "Calculate EMI", Options =
+            [
+                Opt("principal", "Loan amount (₹)", "number", "1000000"),
+                Opt("rate", "Interest rate (% a year)", "number", "9"),
+                Opt("tenure", "Loan term", "number", "5"),
+                Opt("unit", "Term in", "select", "years", C(("years", "Years"), ("months", "Months"))),
+            ] };
+        yield return new() { Id = "date-calculator", Name = "Date & Age Calculator", Group = "Calculators", Icon = "calendar", Run = Calculators.DateCalc, Inline = "text",
+            Desc = "Days between dates, working days, exact age, or a date plus or minus days, months or years.",
+            Accept = None, Cta = "Calculate", Options =
+            [
+                Opt("mode", "Calculate", "select", "between", C(("between", "Time between two dates"), ("age", "Age from date of birth"), ("add", "Add or subtract time"))),
+                Opt("date1", "Date (or date of birth)", "date"),
+                Opt("date2", "Second date", "date", help: "Leave empty for today when working out age", showIf: ("mode", ["between", "age"])),
+                Opt("amount", "Amount (negative to subtract)", "number", "30", showIf: ("mode", ["add"])),
+                Opt("unit", "Unit", "select", "days", C(("days", "Days"), ("workdays", "Working days"), ("weeks", "Weeks"), ("months", "Months"), ("years", "Years")), showIf: ("mode", ["add"])),
+            ] };
+        yield return new() { Id = "percentage-calculator", Name = "Percentage Calculator", Group = "Calculators", Icon = "percent", Run = Calculators.Percentage, Inline = "text",
+            Desc = "Percent of a number, percentage change, increases, discounts and profit margin.",
+            Accept = None, Cta = "Calculate", Options =
+            [
+                Opt("mode", "Question", "select", "of", C(("of", "What is A% of B?"), ("what", "A is what % of B?"), ("change", "% change from A to B"),
+                    ("increase", "Increase B by A%"), ("decrease", "Decrease B by A% (discount)"), ("margin", "Profit margin (A = cost, B = price)"))),
+                Opt("a", "A", "number", "15"), Opt("b", "B", "number", "200"),
+            ] };
+        var unitOpts = new List<ToolOption>
+        {
+            Opt("category", "Measure", "select", "length", Calculators.Units.Select(kv => new Choice(kv.Key, kv.Value.Label)).ToArray()),
+            Opt("value", "Value", "number", "1"),
+        };
+        foreach (var (key, (_, units)) in Calculators.Units)
+            unitOpts.Add(Opt($"from_{key}", "From", "select", units[Math.Min(2, units.Length - 1)].Id,
+                units.Select(u => new Choice(u.Id, u.Name)).ToArray(), showIf: ("category", [key])));
+        yield return new() { Id = "unit-converter", Name = "Unit Converter", Group = "Calculators", Icon = "ruler", Run = Calculators.Convert, Inline = "text",
+            Desc = "Convert length, weight, temperature, area (acres, cents, guntha), volume, speed, data and more.",
+            Accept = None, Cta = "Convert", Options = unitOpts };
     }
 
     public static ToolDef? Find(string id) => Tools.FirstOrDefault(t => t.Id == id);
@@ -394,6 +667,7 @@ public static class Registry
         if (t.Ui is not null) d["ui"] = t.Ui;
         if (t.Mode is not null) d["mode"] = t.Mode;
         if (t.Help is not null) d["help"] = t.Help;
+        if (t.Inline is not null) d["inline"] = t.Inline;
         return d;
     }).ToList();
 }

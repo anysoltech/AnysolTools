@@ -7,7 +7,7 @@ temporary folder that is deleted as soon as the result has been sent back.
 Built with **ASP.NET Core on .NET 10 (LTS)** and deployed to a **Windows Azure App
 Service** (`anysoltools`).
 
-## Tools (45)
+## Tools (76)
 
 | Group | Tools |
 |---|---|
@@ -18,6 +18,11 @@ Service** (`anysoltools`).
 | Convert from PDF | PDF to Word, PDF to Excel, PDF to PowerPoint, PDF to JPG/PNG, PDF to Text, PDF to TIFF (multi-page, colour / gray / fax G4), Make PDF Look Scanned, Extract Images |
 | Convert to PDF | JPG (and PNG, WebP, BMP, GIF, TIFF) to PDF |
 | Security | Protect (AES-256), Unlock, Edit Metadata, Redact (true redaction of words, emails, numbers), Compare PDF (visual diff), Remove Hidden Data (metadata, scripts, attachments, comments) |
+| Text | Word Counter, Case Converter, Compare Text (line diff), Sort & Clean Lines, Find & Replace (with regex), Lorem Ipsum Generator |
+| Developer | JSON Formatter, XML Formatter, Base64, URL Encode/Decode, Hash Generator (with HMAC), UUID Generator (v4/v7), JWT Decoder, Timestamp Converter, Password Generator, CSV ⇄ JSON |
+| QR & Barcode | QR Code Generator (link, Wi-Fi, UPI, WhatsApp, vCard, email, SMS), Barcode Generator (Code 128, EAN-13, UPC-A, Code 39, ITF, Data Matrix, PDF417), Scan QR / Barcode from an image |
+| Files | Create ZIP, Extract ZIP, View ZIP Contents, File Checksum, CSV to Excel, Excel to CSV, Markdown to HTML |
+| Calculators | GST Calculator (CGST/SGST/IGST, cess), Loan EMI Calculator, Date & Age Calculator, Percentage Calculator, Unit Converter (incl. acre, cent, guntha, tola) |
 | Images | Compress Image, Resize Image, Convert Image (JPG / PNG / WebP), Rotate / Flip Image, Watermark Image, Image to Text (OCR) |
 
 Office to PDF and HTML to PDF are not offered: they need LibreOffice, which can't run
@@ -50,6 +55,8 @@ Notes on behaviour:
 | [Open XML SDK](https://github.com/dotnet/Open-XML-SDK), [ClosedXML](https://github.com/ClosedXML/ClosedXML) | Word, PowerPoint and Excel output | MIT |
 | [Tesseract](https://github.com/charlesw/tesseract) + tessdata_fast | OCR (Windows x86/x64) | Apache-2.0 |
 | [LibTiff.Net](https://github.com/BitMiracle/libtiff.net) | Reading and writing TIFF | BSD |
+| [ZXing.Net](https://github.com/micjahn/ZXing.Net) | QR code and barcode creation and scanning | Apache-2.0 |
+| [Markdig](https://github.com/xoofx/markdig) | Markdown to HTML | BSD-2-Clause |
 | Liberation fonts | Text drawn into PDFs | SIL OFL 1.1 |
 | [pdf.js](https://mozilla.github.io/pdf.js/) | Page previews in the editor and organizer | Apache-2.0 |
 

@@ -32,6 +32,8 @@ public sealed class ToolDef
     public string? Ui { get; init; }
     public string? Mode { get; init; }
     public string Cta { get; init; } = "Process";
+    /// <summary>Show the result on the page instead of only downloading it: "text", "diff" or "image".</summary>
+    public string? Inline { get; init; }
     /// <summary>Optional hint shown under the upload area.</summary>
     public string? Help { get; init; }
     public IReadOnlyList<ToolOption> Options { get; set; } = [];
@@ -60,6 +62,23 @@ public sealed class ToolContext(IReadOnlyList<string> files, string outDir, IRea
         (int)Math.Round(Num(name, def, lo, hi));
 
     public string Out(string fileName) => Path.Combine(OutDir, fileName);
+
+    /// <summary>Writes a UTF-8 text result and returns its path.</summary>
+    public string WriteText(string fileName, string text)
+    {
+        var path = Out(fileName);
+        File.WriteAllText(path, text, new System.Text.UTF8Encoding(false));
+        return path;
+    }
+
+    /// <summary>A required text field, trimmed of trailing whitespace only when asked.</summary>
+    public string Required(string name, string what, int max = 2_000_000)
+    {
+        var v = Str(name);
+        if (string.IsNullOrWhiteSpace(v)) throw new ToolException($"Enter {what}.");
+        if (v.Length > max) throw new ToolException($"That's too long: the limit is {max:N0} characters.");
+        return v;
+    }
 }
 
 public static partial class Pdf

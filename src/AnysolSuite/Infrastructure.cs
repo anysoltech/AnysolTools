@@ -58,14 +58,16 @@ public sealed class JobRunner(AppSettings settings, ILogger<JobRunner> log)
         var req = ctx.Request;
         if (req.ContentLength is long len && len > Budget + 5 * 1024 * 1024)
             return Error($"Upload is larger than {settings.MaxUploadMb} MB.", 413);
-        if (!req.HasFormContentType) return Error("Please add a file.", 400);
+        if (!req.HasFormContentType) return Error(tool.Accept.Length > 0 ? "Please add a file." : "Please fill in the form.", 400);
 
         var work = NewWorkDir("job");
         try
         {
             var form = await req.ReadFormAsync(ctx.RequestAborted);
             var uploads = form.Files.GetFiles("files").ToList();
-            if (uploads.Count == 0) throw new ToolException("Please add a file.");
+            var needsFiles = tool.Accept.Length > 0;
+            if (!needsFiles) uploads.Clear(); // text-only tools take their input from the form fields
+            else if (uploads.Count == 0) throw new ToolException("Please add a file.");
             if (uploads.Count > settings.MaxFiles)
                 throw new ToolException($"You can upload at most {settings.MaxFiles} files at once.");
             if (!tool.Multiple && uploads.Count > 1) uploads = uploads.Take(1).ToList();
@@ -80,7 +82,7 @@ public sealed class JobRunner(AppSettings settings, ILogger<JobRunner> log)
             {
                 var name = SafeName(uploads[i].FileName);
                 var ext = Path.GetExtension(name).ToLowerInvariant();
-                if (!tool.Accept.Contains(ext))
+                if (!tool.Accept.Contains("*") && !tool.Accept.Contains(ext))
                     throw new ToolException($"'{name}' isn't a supported file type for {tool.Name}.");
                 // keep the user's file name (for output naming) inside a numbered folder
                 var folder = Path.Combine(inDir, i.ToString("000"));
@@ -105,6 +107,8 @@ public sealed class JobRunner(AppSettings settings, ILogger<JobRunner> log)
             ctx.Response.OnCompleted(() => { Cleanup(work); return Task.CompletedTask; });
             ctx.Response.Headers.CacheControl = "no-store";
             if (!Types.TryGetContentType(result, out var ctype)) ctype = "application/octet-stream";
+            if (ctype.StartsWith("text/", StringComparison.Ordinal) || ctype is "application/json" or "application/xml")
+                ctype += "; charset=utf-8";
             return Results.File(result, ctype, Path.GetFileName(result));
         }
         catch (ToolException ex)
