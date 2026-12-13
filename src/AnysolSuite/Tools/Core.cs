@@ -116,6 +116,8 @@ public static partial class Pdf
     {
         doc.Options.CompressContentStreams = true;
         doc.Options.NoCompression = false;
+        doc.Options.FlateEncodeMode = PdfFlateEncodeMode.BestCompression;
+        doc.Options.UseFlateDecoderForJpegImages = PdfUseFlateDecoderForJpegImages.Automatic;
         doc.Save(path);
         return path;
     }

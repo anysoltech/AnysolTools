@@ -8,6 +8,11 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <!-- One portable build that runs in a 32-bit or 64-bit App Service worker -->
     <PlatformTarget>AnyCPU</PlatformTarget>
+    <!-- Low-memory runtime settings: workstation GC keeps one small heap instead of one per core,
+         and without background GC the heap stays compact between requests. -->
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>true</TieredPGO>
   </PropertyGroup>
 
   <ItemGroup>

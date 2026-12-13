@@ -14,7 +14,23 @@ var settings = AppSettings.FromEnvironment();
 builder.Services.AddSingleton(settings);
 builder.Services.AddSingleton<JobRunner>();
 builder.Services.AddHostedService<TempSweeper>();
-builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = (settings.MaxUploadMb + 30L) * 1024 * 1024);
+builder.WebHost.ConfigureKestrel(k =>
+{
+    k.Limits.MaxRequestBodySize = (settings.MaxUploadMb + 30L) * 1024 * 1024;
+    k.AddServerHeader = false;
+});
+// Scripts, styles and text results are compressed on the way out (pdf.js alone shrinks from about 1.4 MB to 0.35 MB).
+// Brotli/gzip at their fastest level keeps the CPU cost per request tiny; files are cached by the browser afterwards.
+builder.Services.AddResponseCompression(o =>
+{
+    o.EnableForHttps = true;
+    o.Providers.Add<Microsoft.AspNetCore.ResponseCompression.BrotliCompressionProvider>();
+    o.Providers.Add<Microsoft.AspNetCore.ResponseCompression.GzipCompressionProvider>();
+    o.MimeTypes = Microsoft.AspNetCore.ResponseCompression.ResponseCompressionDefaults.MimeTypes
+        .Concat(["image/svg+xml", "application/wasm", "text/javascript"]);
+});
+builder.Services.Configure<Microsoft.AspNetCore.ResponseCompression.BrotliCompressionProviderOptions>(o => o.Level = System.IO.Compression.CompressionLevel.Fastest);
+builder.Services.Configure<Microsoft.AspNetCore.ResponseCompression.GzipCompressionProviderOptions>(o => o.Level = System.IO.Compression.CompressionLevel.Fastest);
 builder.Services.Configure<FormOptions>(o =>
 {
     o.MultipartBodyLengthLimit = (settings.MaxUploadMb + 30L) * 1024 * 1024;
@@ -24,6 +40,7 @@ builder.Services.Configure<FormOptions>(o =>
 
 var app = builder.Build();
 Fonts.Register();
+app.UseResponseCompression();
 
 app.Use(async (ctx, next) =>
 {

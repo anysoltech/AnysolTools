@@ -187,6 +187,28 @@ public static partial class Edit
                         g.DrawString(lines[k], font, brush, x, y + size * (0.95 + k * 1.2), XStringFormats.BaseLineLeft);
                 break;
             }
+            case "textedit":
+            {
+                // Replace a line of existing text: cover the original with its own background
+                // colour, then write the new text on the same baseline.
+                var size = N(it, "size", 0.02, 0.003, 0.5) * H;
+                var baseline = N(it, "base", 0, -1, 2) * H;
+                var (fam, bold) = Fonts.GetValueOrDefault(S(it, "font") ?? "", ("Sans", false));
+                var font = Font(fam, size, bold);
+                var text = S(it, "text") ?? "";
+                if (text.Length > 5000) text = text[..5000];
+                var lines = text.Replace("\r", "").Split('\n');
+                var textW = lines.Max(l => l.Length == 0 ? 0 : g.MeasureString(l, font).Width);
+                var pad = Math.Max(0.6, size * 0.06);
+                var cover = new XRect(x - pad, y - pad, Math.Max(bw, textW) + 2 * pad,
+                    Math.Max(bh, bh + size * 1.2 * (lines.Length - 1)) + 2 * pad);
+                g.DrawRectangle(new XSolidBrush(Pdf.Color(S(it, "bg"), XColors.White)), cover);
+                var brush = new XSolidBrush(Pdf.Color(S(it, "color"), XColors.Black, opacity));
+                for (var k = 0; k < lines.Length; k++)
+                    if (lines[k].Length > 0)
+                        g.DrawString(lines[k], font, brush, x, baseline + size * 1.2 * k, XStringFormats.BaseLineLeft);
+                break;
+            }
             case "rect" or "whiteout" or "ellipse" or "highlight":
             {
                 string? fill = S(it, "fill"), stroke = S(it, "stroke");

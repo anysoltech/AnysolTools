@@ -1,7 +1,7 @@
 // Visual page organizer: thumbnails for every page of one or more PDFs.
 // Reorder by dragging, rotate, delete, add blank pages; the server rebuilds the PDF
 // from a small JSON list ({f: file index, p: page index or -1 for blank, r: rotation}).
-import { openPdf, renderPage } from "./pdf.mjs";
+import { openPdf, renderPage, closePdf } from "./pdf.mjs";
 
 const FILE_COLORS = ["#3b6fd8", "#e0782f", "#12a37f", "#8a55d6", "#c24b5a", "#0b8fb3"];
 const THUMB = 150;
@@ -124,7 +124,7 @@ export async function mount(ctx) {
   await loadNew();
   return {
     setFiles: () => loadNew().catch(() => ctx.error("That PDF couldn't be opened.")),
-    destroy: () => docs.forEach((d) => d.pdf.destroy()),
+    destroy: () => docs.forEach((d) => closePdf(d.pdf)),
   };
 }
 

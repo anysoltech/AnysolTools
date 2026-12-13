@@ -16,7 +16,7 @@ public sealed record AppSettings(
         Directory.CreateDirectory(root);
         return new AppSettings(
             Environment.GetEnvironmentVariable("APP_NAME") is { Length: > 0 } n ? n : "Anysol Tools",
-            Int("MAX_UPLOAD_MB", 100), Int("MAX_FILES", 30), Int("MAX_CONCURRENT_JOBS", Environment.ProcessorCount * 2),
+            Int("MAX_UPLOAD_MB", 100), Int("MAX_FILES", 30), Int("MAX_CONCURRENT_JOBS", Math.Max(2, Environment.ProcessorCount)),
             root, Int("STALE_JOB_SECONDS", 900));
     }
 }
