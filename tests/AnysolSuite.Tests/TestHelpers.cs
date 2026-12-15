@@ -19,6 +19,7 @@ public sealed class AppFactory : WebApplicationFactory<Program>
     {
         Directory.CreateDirectory(TempDir);
         Environment.SetEnvironmentVariable("TEMP_DIR", TempDir);
+        Environment.SetEnvironmentVariable("RATE_LIMIT_PER_MINUTE", "100000");
     }
 
     public string JobsDir => Path.Combine(TempDir, "anysol-jobs");

@@ -18,10 +18,10 @@ public static class Security
     public static string Protect(ToolContext c)
     {
         var password = c.Str("password");
-        if (password.Length < 4) throw new ToolException("Use a password of at least 4 characters.");
+        if (password.Length < 6) throw new ToolException("Use a password of at least 6 characters.");
         using var doc = OpenUnencrypted(c.First, "This PDF already has a password.");
         var handler = doc.SecurityHandler;
-        handler.SetEncryptionToV5(); // AES-256
+        handler.SetEncryptionToV5(); // AES-256 (PDF 2.0): quantum-resistant; never the legacy RC4 / AES-128 modes
         doc.SecuritySettings.UserPassword = password;
         doc.SecuritySettings.OwnerPassword = password;
         return Pdf.Save(doc, c.Out($"{Pdf.Stem(c.First)}_protected.pdf"));

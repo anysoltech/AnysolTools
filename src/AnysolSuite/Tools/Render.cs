@@ -22,9 +22,18 @@ public static class Render
     }
 
     /// <summary>Renders page <paramref name="index"/> as a viewer shows it (crop box, /Rotate applied).</summary>
-    public static SKBitmap Page(byte[] pdf, int index, int dpi, bool annotations = true, bool gray = false) =>
-        Conversion.ToImage(pdf, index, null,
+    /// The resolution is lowered for oversized pages so one page never needs more than about 50 megapixels
+    /// (a PDF page can be 200 inches square, which would be 3.6 gigapixels at 300 dpi).
+    public static SKBitmap Page(byte[] pdf, int index, int dpi, bool annotations = true, bool gray = false)
+    {
+        var (w, h) = PageSize(pdf, index);
+        var px = w / 72.0 * dpi * (h / 72.0 * dpi);
+        if (px > MaxPagePixels) dpi = Math.Max(10, (int)(dpi * Math.Sqrt(MaxPagePixels / px)));
+        return Conversion.ToImage(pdf, index, null,
             new RenderOptions(Dpi: dpi, WithAnnotations: annotations, WithFormFill: annotations, Grayscale: gray));
+    }
+
+    public const double MaxPagePixels = 50_000_000;
 
     /// <summary>Size of a page in points, as displayed.</summary>
     public static (double W, double H) PageSize(byte[] pdf, int index)

@@ -24,6 +24,18 @@ public static class Images
         return Orient(bmp, codec.EncodedOrigin);
     }
 
+    /// <summary>Decodes image bytes, refusing images whose pixel count would exhaust memory
+    /// (a tiny compressed file can claim to be 100,000 x 100,000 pixels).</summary>
+    public static SKBitmap? Decode(byte[] data, long maxPixels = 120_000_000)
+    {
+        using var skd = SKData.CreateCopy(data);
+        using var codec = SKCodec.Create(skd);
+        if (codec is null) return null;
+        var info = codec.Info;
+        if (info.Width <= 0 || info.Height <= 0 || (long)info.Width * info.Height > maxPixels) return null;
+        return SKBitmap.Decode(codec);
+    }
+
     private static SKBitmap LoadTiff(string path, string name)
     {
         using var tif = BitMiracle.LibTiff.Classic.Tiff.Open(path, "r")

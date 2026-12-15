@@ -398,6 +398,12 @@ public static class Registry
             "Write amounts in words for cheques and invoices, in lakh and crore or million and billion.");
         yield return App("sip-calculator", "SIP Calculator", "Calculators", "growth", "sip",
             "Estimate the growth of a SIP, step-up SIP or lump sum investment, year by year.");
+        yield return App("pq-encrypt", "Quantum-safe Encrypt", "Encryption", "vault", "pqcrypt",
+            "Encrypt files and messages with a password or a public key, using post-quantum ML-KEM-768 + X25519 and AES-256.");
+        yield return App("pq-sign", "Quantum-safe Signatures", "Encryption", "seal", "pqsign",
+            "Sign files and text with ML-DSA (NIST FIPS 204) and check signatures, so anyone can verify who sent it.");
+        yield return App("password-strength", "Password Strength Checker", "Encryption", "gauge", "passcheck",
+            "See how long a password would hold out against guessing, what makes it weak, and how to fix it.");
         yield return App("crop-image", "Crop & Flip Image", "Images", "crop2", "cropimage",
             "Crop with preset ratios such as passport size, rotate, flip and resize, then save as JPG, PNG or WebP.");
     }
@@ -486,8 +492,8 @@ public static class Registry
                 Opt("action", "Action", "select", "encode", C(("encode", "Encode a value"), ("encode_url", "Clean up a full URL"), ("decode", "Decode"))),
                 Opt("text", "Text", "textarea"),
             ] };
-        yield return new() { Id = "hash-generator", Name = "Hash Generator", Group = "Developer", Icon = "hash", Run = DevTools.HashText, Inline = "text",
-            Desc = "MD5, SHA-1, SHA-256, SHA-384 and SHA-512 of any text, with optional HMAC key.",
+        yield return new() { Id = "hash-generator", Name = "Hash Generator", Group = "Encryption", Icon = "hash", Run = DevTools.HashText, Inline = "text",
+            Desc = "SHA-256, SHA-512 and quantum-safe SHA3 of any text (plus legacy MD5 and SHA-1), with optional HMAC key.",
             Accept = None, Cta = "Generate hashes", Options =
             [
                 Opt("text", "Text", "textarea"), Opt("hmac_key", "HMAC secret key (optional)", "password"),
@@ -510,7 +516,7 @@ public static class Registry
             [
                 Opt("value", "Timestamp or date", def: "now", help: "e.g. 1767225600, 1767225600000 or 2026-01-01 10:30"),
             ] };
-        yield return new() { Id = "password-generator", Name = "Password Generator", Group = "Developer", Icon = "lock", Run = DevTools.Password, Inline = "text",
+        yield return new() { Id = "password-generator", Name = "Password Generator", Group = "Encryption", Icon = "lock", Run = DevTools.Password, Inline = "text",
             Desc = "Create strong random passwords with the characters you choose.",
             Accept = None, Cta = "Generate", Options =
             [
@@ -595,8 +601,8 @@ public static class Registry
         yield return new() { Id = "zip-contents", Name = "View ZIP Contents", Group = "Files", Icon = "list", Run = FileTools.ListZip, Inline = "text",
             Desc = "List every file in a ZIP with its size and date, without extracting it.",
             Accept = [".zip"], Cta = "List files" };
-        yield return new() { Id = "file-checksum", Name = "File Checksum", Group = "Files", Icon = "hash", Run = DevTools.FileChecksum, Inline = "text",
-            Desc = "Get MD5, SHA-1, SHA-256 and SHA-512 of any file and check a download against its published hash.",
+        yield return new() { Id = "file-checksum", Name = "File Checksum", Group = "Encryption", Icon = "hash", Run = DevTools.FileChecksum, Inline = "text",
+            Desc = "Get SHA-256, SHA-512, SHA3, MD5 and SHA-1 of any file and check a download against its published hash.",
             Accept = Any, Multiple = true, Cta = "Calculate", Options =
             [
                 Opt("expected", "Expected checksum (optional)", help: "Paste the published hash to verify the file"),

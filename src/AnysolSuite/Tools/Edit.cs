@@ -333,7 +333,7 @@ public static partial class Edit
         try { raw = Convert.FromBase64String(m.Groups[2].Value); }
         catch (FormatException) { throw new ToolException("An image in your edits couldn't be read."); }
         if (raw.Length > 15 * 1024 * 1024) throw new ToolException("An image in your edits is too large.");
-        using var bmp = SKBitmap.Decode(raw) ?? throw new ToolException("An image in your edits couldn't be read.");
+        using var bmp = Images.Decode(raw, 40_000_000) ?? throw new ToolException("An image in your edits couldn't be read.");
         // JPEG stays JPEG (small); anything else keeps its transparency as a soft mask.
         var isJpeg = m.Groups[1].Value is "jpeg" or "jpg";
         return images.Add(bmp, isJpeg ? raw : null);
