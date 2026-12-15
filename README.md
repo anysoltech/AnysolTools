@@ -28,6 +28,24 @@ Service** (`anysoltools`).
 
 \* Runs entirely in the browser (`wwwroot/ui/apps/`): files are not uploaded and the server does no work.
 
+## Legal pages and cookies
+
+The footer links to a Privacy Policy, Terms of Use, Cookie Policy and the open-source
+licences (`wwwroot/ui/legal.mjs`), written for India's IT Act / IT Rules and DPDP Act 2023
+and for GDPR visitors. The site sets no tracking cookies; a consent notice lets visitors
+choose "Essential only" or "Accept all" (which also keeps a recently used list).
+
+Set these App Service application settings so the pages show real contact details:
+
+| Setting | Example |
+|---|---|
+| `CONTACT_EMAIL` | `privacy@yourdomain.com` |
+| `GRIEVANCE_OFFICER` | `Jane Doe, Grievance Officer` |
+| `LEGAL_ADDRESS` | Registered office address |
+
+Turn off *Session affinity* (ARR affinity) in the App Service configuration: the app is
+stateless, and this stops Azure setting its `ARRAffinity` cookies.
+
 ## Security
 
 - **Headers on every response:** a strict Content-Security-Policy (same-origin only, no

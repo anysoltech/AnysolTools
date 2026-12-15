@@ -104,7 +104,19 @@
     store.set("fav", f.includes(id) ? f.filter((x) => x !== id) : [id, ...f].slice(0, 24));
     return !f.includes(id);
   }
-  const addRecent = (id) => store.set("recent", [id, ...store.get("recent").filter((x) => x !== id)].slice(0, 8));
+  // Consent: "all" also keeps the recently used list; "essential" keeps only settings the visitor sets on purpose.
+  const consent = () => { try { return localStorage.getItem("consent"); } catch { return null; } };
+  function setConsent(v) {
+    try {
+      if (v === "clear") { localStorage.clear(); }
+      else {
+        localStorage.setItem("consent", v);
+        if (v !== "all") localStorage.removeItem("recent");
+      }
+    } catch { /* storage blocked */ }
+    $(".consent").hidden = true;
+  }
+  const addRecent = (id) => { if (consent() === "all") store.set("recent", [id, ...store.get("recent").filter((x) => x !== id)].slice(0, 8)); };
   const STAR = '<svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>';
   let CONFIG = null;
   let activeGroup = "All";
@@ -147,6 +159,15 @@
         s.focus();
       }
     });
+    const banner = $(".consent");
+    banner.hidden = !!consent();
+    banner.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-consent]");
+      if (!b) return;
+      setConsent(b.dataset.consent);
+      if (location.hash.startsWith("#/cookies")) route();
+      else if (!location.hash.startsWith("#/tool/") && !/^#\/(privacy|terms|licenses)/.test(location.hash)) drawGrid();
+    });
     window.addEventListener("hashchange", route);
     route();
   }
@@ -165,9 +186,20 @@
     const m = path.match(/^\/tool\/([\w-]+)/);
     const tool = m && CONFIG.tools.find((t) => t.id === m[1]);
     if (tool) return renderTool(tool);
+    const legal = path.match(/^\/(privacy|terms|cookies|licenses)$/);
+    if (legal) return renderLegal(legal[1]);
     const g = new URLSearchParams(query || "").get("g");
     if (g) activeGroup = sections().includes(g) ? g : section(g);
     renderHome();
+  }
+
+  // ---------------------------------------------------------------- legal pages
+  async function renderLegal(page) {
+    const m = await import(`/ui/legal.mjs?v=${V}`);
+    document.title = `${m.PAGES[page]} | ${CONFIG.app_name}`;
+    m.render(page, CONFIG, app, (v) => { setConsent(v); if (v === "clear") $(".consent").hidden = false; });
+    window.scrollTo(0, 0);
+    app.focus({ preventScroll: true });
   }
 
   // ---------------------------------------------------------------- home

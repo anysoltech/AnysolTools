@@ -39,9 +39,22 @@
         <strong>Anysol Technologies</strong>
         <p>Your files are processed on our server and deleted as soon as your download starts. We keep no copies and no accounts. Tools marked “In browser” never upload your files at all.</p>
       </div>
-      <p class="muted">© <span id="year"></span> Anysol Technologies. All rights reserved.</p>
+      <div class="footer-side">
+        <nav class="footer-links" aria-label="Legal">
+          <a href="#/privacy">Privacy</a><a href="#/terms">Terms</a><a href="#/cookies">Cookies</a><a href="#/licenses">Open-source licences</a>
+        </nav>
+        <p class="muted">© <span id="year"></span> Anysol Technologies. All rights reserved.</p>
+      </div>
     </div>
   </footer>
+
+  <div class="consent" role="region" aria-label="Cookie notice" hidden>
+    <p><b>We don't track you.</b> No advertising or analytics cookies. We only keep your settings (theme, favourites) in this browser, and, if you allow it, a list of the tools you used recently. <a href="#/cookies">Cookie Policy</a> · <a href="#/privacy">Privacy</a></p>
+    <div class="consent-actions">
+      <button type="button" class="btn small" data-consent="essential">Essential only</button>
+      <button type="button" class="btn small primary-sm" data-consent="all">Accept all</button>
+    </div>
+  </div>
 
   <template id="tpl-home">
     <section class="hero">

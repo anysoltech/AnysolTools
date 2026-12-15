@@ -4,12 +4,14 @@ using Microsoft.AspNetCore.StaticFiles;
 namespace AnysolSuite;
 
 public sealed record AppSettings(
-    string AppName, int MaxUploadMb, int MaxFiles, int MaxConcurrentJobs, string TempRoot, int StaleAfterSeconds, int RatePerMinute = 60)
+    string AppName, int MaxUploadMb, int MaxFiles, int MaxConcurrentJobs, string TempRoot, int StaleAfterSeconds, int RatePerMinute = 60,
+    string ContactEmail = "", string GrievanceOfficer = "", string LegalAddress = "")
 {
     public static AppSettings FromEnvironment()
     {
         static int Int(string name, int def) =>
             int.TryParse(Environment.GetEnvironmentVariable(name), out var v) ? v : def;
+        static string Str(string name) => (Environment.GetEnvironmentVariable(name) ?? "").Trim();
         var tempBase = Environment.GetEnvironmentVariable("TEMP_DIR");
         if (string.IsNullOrWhiteSpace(tempBase)) tempBase = Path.GetTempPath();
         var root = Path.Combine(tempBase, "anysol-jobs");
@@ -17,7 +19,8 @@ public sealed record AppSettings(
         return new AppSettings(
             Environment.GetEnvironmentVariable("APP_NAME") is { Length: > 0 } n ? n : "Anysol Tools",
             Int("MAX_UPLOAD_MB", 100), Int("MAX_FILES", 30), Int("MAX_CONCURRENT_JOBS", Math.Max(2, Environment.ProcessorCount)),
-            root, Int("STALE_JOB_SECONDS", 900), Math.Max(1, Int("RATE_LIMIT_PER_MINUTE", 120)));
+            root, Int("STALE_JOB_SECONDS", 900), Math.Max(1, Int("RATE_LIMIT_PER_MINUTE", 120)),
+            Str("CONTACT_EMAIL"), Str("GRIEVANCE_OFFICER"), Str("LEGAL_ADDRESS"));
     }
 }
 
