@@ -131,7 +131,7 @@ public static partial class Converters
                 {
                     if (img.WidthInSamples < floor || img.HeightInSamples < floor) continue;
                     var raw = img.RawMemory.ToArray();
-                    if (!seen.Add(System.Convert.ToHexString(SHA1.HashData(raw)))) continue;
+                    if (!seen.Add(System.Convert.ToHexString(SHA256.HashData(raw)))) continue;
                     var baseName = Path.Combine(dir, $"page{page.Number:000}_{outputs.Count + 1:000}");
                     var filter = img.ImageDictionary.Data.TryGetValue("Filter", out var fv) ? fv.ToString() ?? "" : "";
                     if (filter.Contains("DCTDecode") && !filter.Contains("Flate"))

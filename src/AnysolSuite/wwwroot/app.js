@@ -67,6 +67,10 @@
     ruler: '<path d="m3 17 14-14 4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2"/>',
     compare: '<rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="16" rx="1.5"/><path d="M6 9h2M6 13h2M16 9h2M16 13h2" />',
     redact: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><rect x="8" y="11" width="8" height="3" fill="currentColor"/><path d="M8 17h5"/>',
+    vault: '<rect x="3" y="10" width="18" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/><circle cx="12" cy="15" r="1.6"/><path d="M12 16.6V18.5"/>',
+    seal: '<path d="M3 17c2-3 4-7 6-7s-1 7 2 7 2-3 4-3"/><path d="m14 6 2 2 4-4"/><path d="M3 21h18"/>',
+    gauge: '<path d="M4 18a8 8 0 1 1 16 0"/><path d="m12 18 4-6"/><circle cx="12" cy="18" r="1"/>',
+    star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
     shield: '<path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/>',
     blank: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9.5 12.5l5 5M14.5 12.5l-5 5"/>',
     logo: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 10.5l3.5 6h-7z"/>',
@@ -76,7 +80,7 @@
     "Edit & Sign": "var(--g-edit)", Organize: "var(--g-organize)", Optimize: "var(--g-optimize)",
     "Page Layout": "var(--g-layout)", "Convert to PDF": "var(--g-convert)",
     "Convert from PDF": "var(--g-convert2)", Security: "var(--g-security)", Images: "var(--g-images)",
-    Text: "var(--g-text)", Developer: "var(--g-dev)", "QR & Barcode": "var(--g-qr)", Files: "var(--g-files)", Calculators: "var(--g-calc)",
+    Text: "var(--g-text)", Developer: "var(--g-dev)", "QR & Barcode": "var(--g-qr)", Files: "var(--g-files)", Calculators: "var(--g-calc)", Encryption: "var(--g-crypto)",
   };
   // Top-level sections: the PDF groups are shown together under "PDF".
   const PDF_GROUPS = new Set(["Edit & Sign", "Organize", "Optimize", "Page Layout", "Convert from PDF", "Convert to PDF", "Security"]);
@@ -89,6 +93,19 @@
   const fmtSize = (b) => b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(0)} KB` : `${(b / 1048576).toFixed(1)} MB`;
 
   const V = document.querySelector('meta[name="asset-version"]')?.content || "";
+  // Favourites and recently used tools live in this browser only.
+  const store = {
+    get(k) { try { return JSON.parse(localStorage.getItem(k) || "[]").filter((x) => typeof x === "string"); } catch { return []; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage blocked */ } },
+  };
+  const isFav = (id) => store.get("fav").includes(id);
+  function toggleFav(id) {
+    const f = store.get("fav");
+    store.set("fav", f.includes(id) ? f.filter((x) => x !== id) : [id, ...f].slice(0, 24));
+    return !f.includes(id);
+  }
+  const addRecent = (id) => store.set("recent", [id, ...store.get("recent").filter((x) => x !== id)].slice(0, 8));
+  const STAR = '<svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>';
   let CONFIG = null;
   let activeGroup = "All";
   const app = $("#app");
@@ -103,6 +120,19 @@
       return;
     }
     $("#topnav").innerHTML = sections().map((g) => `<a href="#/?g=${encodeURIComponent(g)}" data-s="${esc(g)}">${esc(g)}</a>`).join("");
+    const themeBtn = $(".theme-btn");
+    const syncTheme = () => {
+      const dark = document.documentElement.dataset.theme === "dark";
+      themeBtn.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
+      document.querySelector('meta[name="theme-color"]').content = dark ? "#0f141a" : "#0d3582";
+    };
+    themeBtn.addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      document.documentElement.dataset.theme = next;
+      try { localStorage.setItem("theme", next); } catch { /* ignore */ }
+      syncTheme();
+    });
+    syncTheme();
     const menuBtn = $(".menu-btn");
     const nav = $("#topnav");
     menuBtn.addEventListener("click", () => {
@@ -170,23 +200,52 @@
 
   function drawGrid() {
     markNav();
+    const color = (t) => GROUP_COLOR[t.group] || "var(--brand)";
     const tile = (t) => `
-      <a class="tile" href="#/tool/${t.id}" style="--c:${GROUP_COLOR[t.group] || "var(--brand)"}">
-        <span class="tool-icon" style="--c:${GROUP_COLOR[t.group] || "var(--brand)"}">${icon(t)}</span>
-        <h3>${esc(t.name)}${t.ui === "app" ? ' <span class="tile-tag" title="Runs in your browser: files are not uploaded">In browser</span>' : ""}</h3>
-        <p>${esc(t.desc)}</p>
-      </a>`;
+      <div class="tile-wrap">
+        <a class="tile" href="#/tool/${t.id}" style="--c:${color(t)}">
+          <span class="tool-icon" style="--c:${color(t)}">${icon(t)}</span>
+          <h3>${esc(t.name)}${t.ui === "app" ? ' <span class="tile-tag" title="Runs in your browser: files are not uploaded">In browser</span>' : ""}</h3>
+          <p>${esc(t.desc)}</p>
+        </a>
+        <button type="button" class="fav-btn" data-id="${t.id}" aria-pressed="${isFav(t.id)}" aria-label="${isFav(t.id) ? "Remove from" : "Add to"} favourites: ${esc(t.name)}" title="${isFav(t.id) ? "Remove from favourites" : "Add to favourites"}">${STAR}</button>
+      </div>`;
     const q = ($(".tool-search", app)?.value || "").trim().toLowerCase();
-    const match = (t) => !q || `${t.name} ${t.desc} ${t.group}`.toLowerCase().includes(q);
+    const words = q.split(/\s+/).filter(Boolean);
+    const match = (t) => !words.length || words.every((w) => `${t.name} ${t.desc} ${t.group} ${t.id.replace(/-/g, " ")}`.toLowerCase().includes(w));
     const groups = (activeGroup === "All" || q ? allGroups() : allGroups().filter((g) => section(g) === activeGroup))
       .filter((g) => CONFIG.tools.some((t) => t.group === g && match(t)));
     const titled = groups.length > 1 || activeGroup === "All";
-    $(".grid-host", app).innerHTML = groups.length ? groups.map((g) => `
-      <section class="group">
-        ${titled ? `<h2 class="group-title"><span style="background:${GROUP_COLOR[g] || "var(--brand)"}"></span>${esc(g)}<small>${CONFIG.tools.filter((t) => t.group === g && match(t)).length}</small></h2>` : ""}
-        <div class="grid">${CONFIG.tools.filter((t) => t.group === g && match(t)).map(tile).join("")}</div>
-      </section>`).join("") : `<p class="no-results">No tools match "${esc(q)}".</p>`;
+    const byId = (ids) => ids.map((id) => CONFIG.tools.find((t) => t.id === id)).filter(Boolean);
+    const personal = [];
+    if (!q && activeGroup === "All") {
+      const fav = byId(store.get("fav"));
+      const recent = byId(store.get("recent")).filter((t) => !fav.includes(t)).slice(0, 4);
+      if (fav.length) personal.push(["Favourites", "var(--accent)", fav]);
+      if (recent.length) personal.push(["Recently used", "var(--ink-2)", recent]);
+    }
+    const section_ = (title, col, list) => `
+      <section class="group${title === "Favourites" || title === "Recently used" ? " personal" : ""}">
+        ${titled ? `<h2 class="group-title"><span style="background:${col}"></span>${esc(title)}<small>${list.length}</small></h2>` : ""}
+        <div class="grid">${list.map(tile).join("")}</div>
+      </section>`;
+    $(".grid-host", app).innerHTML = groups.length
+      ? personal.map(([t, c, l]) => section_(t, c, l)).join("") +
+        groups.map((g) => section_(g, GROUP_COLOR[g] || "var(--brand)", CONFIG.tools.filter((t) => t.group === g && match(t)))).join("")
+      : `<p class="no-results">No tools match "${esc(q)}". Try fewer words.</p>`;
   }
+
+  // Star buttons on the tiles (one listener for the whole page).
+  app.addEventListener("click", (e) => {
+    const b = e.target.closest(".grid-host .fav-btn");
+    if (!b) return;
+    e.preventDefault();
+    toggleFav(b.dataset.id);
+    const y = window.scrollY;
+    drawGrid();
+    window.scrollTo(0, y);
+    app.querySelector(`.fav-btn[data-id="${b.dataset.id}"]`)?.focus({ preventScroll: true });
+  });
 
   // ---------------------------------------------------------------- tool page
   function renderTool(tool) {
@@ -198,6 +257,16 @@
     ic.style.setProperty("--c", GROUP_COLOR[tool.group] || "var(--brand)");
     ic.innerHTML = icon(tool);
     $(".tool-title", root).textContent = tool.name;
+    addRecent(tool.id);
+    const favBtn = $(".fav-btn", root);
+    const syncFav = () => {
+      const on = isFav(tool.id);
+      favBtn.setAttribute("aria-pressed", on);
+      favBtn.title = on ? "Remove from favourites" : "Add to favourites";
+      favBtn.setAttribute("aria-label", favBtn.title);
+    };
+    favBtn.addEventListener("click", () => { toggleFav(tool.id); syncFav(); });
+    syncFav();
     $(".tool-desc", root).textContent = tool.desc;
 
     const stages = ["pick", "config", "custom", "work", "done"];

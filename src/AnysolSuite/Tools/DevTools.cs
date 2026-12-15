@@ -145,10 +145,33 @@ public static class DevTools
         catch (Exception) { throw new ToolException("This text has invalid % escapes."); }
     }
 
-    private static readonly (string Name, Func<HashAlgorithm>? Make)[] Algos =
+    // Strongest first. SHA-2 and SHA-3 at 256 bits or more remain secure against quantum computers;
+    // MD5 and SHA-1 are broken and are listed only to check old published checksums.
+    private static readonly (string Name, Func<HashAlgorithm> Make, int Block, bool Legacy)[] Algos =
     [
-        ("MD5", MD5.Create), ("SHA-1", SHA1.Create), ("SHA-256", SHA256.Create), ("SHA-384", SHA384.Create), ("SHA-512", SHA512.Create),
+        ("SHA-256", SHA256.Create, 64, false), ("SHA-384", SHA384.Create, 128, false), ("SHA-512", SHA512.Create, 128, false),
+        ("SHA3-256", Sha3.Create256, 136, false), ("SHA3-512", Sha3.Create512, 72, false),
+        ("MD5", MD5.Create, 64, true), ("SHA-1", SHA1.Create, 64, true),
     ];
+
+    /// <summary>HMAC (RFC 2104) over any of the hashes above.</summary>
+    private static byte[] Hmac(Func<HashAlgorithm> make, int block, byte[] key, byte[] data)
+    {
+        using var h = make();
+        if (key.Length > block) key = h.ComputeHash(key);
+        var ipad = new byte[block];
+        var opad = new byte[block];
+        for (var i = 0; i < block; i++)
+        {
+            var k = i < key.Length ? key[i] : (byte)0;
+            ipad[i] = (byte)(k ^ 0x36);
+            opad[i] = (byte)(k ^ 0x5c);
+        }
+        var inner = h.ComputeHash([.. ipad, .. data]);
+        return h.ComputeHash([.. opad, .. inner]);
+    }
+
+    private const string LegacyNote = "  (legacy: broken, use only to check old checksums)";
 
     public static string HashText(ToolContext c)
     {
@@ -158,20 +181,16 @@ public static class DevTools
         var sb = new StringBuilder();
         if (key.Length > 0) sb.AppendLine("HMAC with your key").AppendLine();
         var k = Encoding.UTF8.GetBytes(key);
-        foreach (var (name, make) in Algos)
+        foreach (var (name, make, block, legacy) in Algos)
         {
-            byte[] h = key.Length == 0
-                ? make!().ComputeHash(data)
-                : name switch
-                {
-                    "MD5" => HMACMD5.HashData(k, data), "SHA-1" => HMACSHA1.HashData(k, data),
-                    "SHA-256" => HMACSHA256.HashData(k, data), "SHA-384" => HMACSHA384.HashData(k, data),
-                    _ => HMACSHA512.HashData(k, data),
-                };
+            byte[] h;
+            if (key.Length == 0) { using var a = make(); h = a.ComputeHash(data); }
+            else h = Hmac(make, block, k, data);
             var hex = Convert.ToHexString(h);
-            sb.AppendLine($"{name,-8} {(upper ? hex : hex.ToLowerInvariant())}");
+            sb.AppendLine($"{name,-9} {(upper ? hex : hex.ToLowerInvariant())}{(legacy ? LegacyNote : "")}");
         }
         sb.AppendLine().AppendLine($"SHA-256 (Base64)  {Convert.ToBase64String(key.Length == 0 ? SHA256.HashData(data) : HMACSHA256.HashData(k, data))}");
+        sb.AppendLine().AppendLine("SHA-256, SHA-512 and SHA3 are quantum-safe for integrity checks. Avoid MD5 and SHA-1 for anything new.");
         return c.WriteText("hashes.txt", sb.ToString());
     }
 
@@ -183,13 +202,14 @@ public static class DevTools
         foreach (var f in c.Files)
         {
             sb.AppendLine(Path.GetFileName(f)).AppendLine($"  Size     {new FileInfo(f).Length:N0} bytes");
-            foreach (var (name, make) in Algos)
+            foreach (var (name, make, _, legacy) in Algos)
             {
                 using var fs = File.OpenRead(f);
-                var hex = Convert.ToHexString(make!().ComputeHash(fs)).ToLowerInvariant();
-                var mark = expected.Length > 0 && hex == expected ? "   ✓ matches" : "";
-                matched |= mark.Length > 0;
-                sb.AppendLine($"  {name,-8} {hex}{mark}");
+                using var a = make();
+                var hex = Convert.ToHexString(a.ComputeHash(fs)).ToLowerInvariant();
+                var mark = expected.Length > 0 && hex == expected ? "   ✓ matches" : legacy ? LegacyNote : "";
+                matched |= mark.StartsWith("   ✓", StringComparison.Ordinal);
+                sb.AppendLine($"  {name,-9} {hex}{mark}");
             }
             sb.AppendLine();
         }

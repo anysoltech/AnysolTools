@@ -5,11 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Anysol Tools: free PDF, image, text, developer and everyday tools by Anysol Technologies</title>
   <meta name="asset-version" content="__V__">
-  <meta name="description" content="Free online tools by Anysol Technologies: PDF and image tools, QR codes and barcodes, text and developer utilities, file converters and calculators. Files are deleted right after processing.">
+  <meta name="description" content="Free online tools by Anysol Technologies: PDF and image tools, QR codes and barcodes, text and developer utilities, file converters and calculators. Files are deleted right after processing. Quantum-safe encryption and signatures in your browser.">
   <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <meta name="theme-color" content="#0d3582">
+  <script src="/theme.js?v=__V__"></script>
   <link rel="stylesheet" href="/styles.css?v=__V__">
 </head>
 <body>
@@ -23,6 +24,10 @@
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       </button>
       <nav class="topnav" id="topnav" aria-label="Tool sections"></nav>
+      <button type="button" class="theme-btn" aria-label="Switch to dark theme" title="Switch theme">
+        <svg class="i-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>
+        <svg class="i-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
     </div>
   </header>
 
@@ -32,7 +37,7 @@
     <div class="wrap footer-inner">
       <div>
         <strong>Anysol Technologies</strong>
-        <p>Your files are processed on our server and deleted as soon as your download starts. We keep no copies and no accounts.</p>
+        <p>Your files are processed on our server and deleted as soon as your download starts. We keep no copies and no accounts. Tools marked “In browser” never upload your files at all.</p>
       </div>
       <p class="muted">© <span id="year"></span> Anysol Technologies. All rights reserved.</p>
     </div>
@@ -42,7 +47,7 @@
     <section class="hero">
       <p class="eyebrow">By Anysol Technologies</p>
       <h1>Every tool you need for documents, images and everyday work</h1>
-      <p class="lead">PDFs, images, QR codes, text, developer utilities, file converters and calculators in one place. No sign-up, nothing stored.</p>
+      <p class="lead">PDFs, images, QR codes, text, developer utilities, quantum-safe encryption, file converters and calculators in one place. No sign-up, nothing stored.</p>
       <div class="search-wrap">
         <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4.2-4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
         <input type="search" class="tool-search" placeholder="Search tools" aria-label="Search tools" autocomplete="off">
@@ -65,7 +70,7 @@
       <div class="tool-head">
         <span class="tool-icon big"></span>
         <div>
-          <h1 class="tool-title"></h1>
+          <h1 class="tool-title"></h1><button type="button" class="fav-btn big" aria-pressed="false" aria-label="Add to favourites" title="Add to favourites"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></button>
           <p class="tool-desc lead"></p>
         </div>
       </div>

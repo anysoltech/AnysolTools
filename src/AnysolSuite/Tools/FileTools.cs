@@ -62,12 +62,25 @@ public static class FileTools
         Directory.CreateDirectory(outDir);
         var root = Path.GetFullPath(outDir) + Path.DirectorySeparatorChar;
         var written = new List<string>();
+        var left = 500L * 1024 * 1024;
         foreach (var e in files)
         {
             var dest = Path.GetFullPath(Path.Combine(outDir, e.FullName.Replace('\\', '/')));
             if (!dest.StartsWith(root, StringComparison.Ordinal)) continue; // skip entries that try to escape the folder
             Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-            e.ExtractToFile(dest, overwrite: true);
+            // Copy with a hard cap: the sizes a ZIP declares can lie, so count what actually comes out.
+            using (var src = e.Open())
+            using (var fs = File.Create(dest))
+            {
+                var buf = new byte[81920];
+                int n;
+                while ((n = src.Read(buf, 0, buf.Length)) > 0)
+                {
+                    left -= n;
+                    if (left < 0) throw new ToolException("This ZIP expands to more than 500 MB, which is over the limit here.");
+                    fs.Write(buf, 0, n);
+                }
+            }
             written.Add(dest);
         }
         if (written.Count == 1)
@@ -80,6 +93,22 @@ public static class FileTools
         var path = c.Out($"{Pdf.Stem(c.First)}_extracted.zip");
         ZipFile.CreateFromDirectory(outDir, path, CompressionLevel.Fastest, includeBaseDirectory: false);
         return path;
+    }
+
+    /// <summary>Refuses Office files (which are ZIPs) that would expand to an unreasonable size when opened.</summary>
+    public static void CheckExpandedSize(string path, long max)
+    {
+        ZipArchive zip;
+        try { zip = ZipFile.OpenRead(path); }
+        catch (Exception ex) when (ex is InvalidDataException or IOException) { return; } // the reader reports it
+        using var _ = zip;
+        long total = 0;
+        foreach (var e in zip.Entries)
+        {
+            total += e.Length;
+            if (total > max || zip.Entries.Count > 20_000 || (e.CompressedLength > 0 && e.Length / e.CompressedLength > 1000))
+                throw new ToolException($"'{Path.GetFileName(path)}' expands to too much data to process here.");
+        }
     }
 
     private static ZipArchive OpenZip(string path)
@@ -145,6 +174,7 @@ public static class FileTools
 
     public static string ExcelToCsv(ToolContext c)
     {
+        CheckExpandedSize(c.First, 400L * 1024 * 1024);
         XLWorkbook wb;
         try { wb = new XLWorkbook(c.First); }
         catch (Exception) { throw new ToolException($"'{Path.GetFileName(c.First)}' is not a readable Excel workbook."); }

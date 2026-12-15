@@ -7,7 +7,7 @@ temporary folder that is deleted as soon as the result has been sent back.
 Built with **ASP.NET Core on .NET 10 (LTS)** and deployed to a **Windows Azure App
 Service** (`anysoltools`).
 
-## Tools (83)
+## Tools (86)
 
 | Group | Tools |
 |---|---|
@@ -19,13 +19,40 @@ Service** (`anysoltools`).
 | Convert to PDF | JPG (and PNG, WebP, BMP, GIF, TIFF) to PDF |
 | Security | Protect (AES-256), Unlock, Edit Metadata, Redact (true redaction of words, emails, numbers), Compare PDF (visual diff), Remove Hidden Data (metadata, scripts, attachments, comments) |
 | Text | Word Counter, Case Converter, Compare Text (line diff), Sort & Clean Lines, Find & Replace (with regex), Lorem Ipsum Generator |
-| Developer | JSON Formatter, XML Formatter, Base64, URL Encode/Decode, Hash Generator (with HMAC), UUID Generator (v4/v7), JWT Decoder, Timestamp Converter, Password Generator, CSV ⇄ JSON, Regex Tester\*, Color Converter & contrast checker\*, Number Base Converter\* |
+| Developer | JSON Formatter, XML Formatter, Base64, URL Encode/Decode, UUID Generator (v4/v7), JWT Decoder, Timestamp Converter, CSV ⇄ JSON, Regex Tester\*, Color Converter & contrast checker\*, Number Base Converter\* |
+| Encryption | Quantum-safe Encrypt\* (files and text; password or ML-KEM-768 + X25519 public key; AES-256-GCM), Quantum-safe Signatures\* (ML-DSA-65), Password Strength Checker\*, Hash Generator (SHA-2, SHA3, HMAC; MD5/SHA-1 marked legacy), File Checksum, Password Generator |
 | QR & Barcode | QR Code Generator (link, Wi-Fi, UPI, WhatsApp, vCard, email, SMS), Barcode Generator (Code 128, EAN-13, UPC-A, Code 39, ITF, Data Matrix, PDF417), Scan QR / Barcode from an image |
-| Files | Create ZIP, Extract ZIP, View ZIP Contents, File Checksum, CSV to Excel, Excel to CSV, Markdown to HTML, Compare Files & Folders\* (side-by-side text/code/PDF/Word/Excel/PowerPoint/hex diff with merge, folder and ZIP compare, image compare) |
+| Files | Create ZIP, Extract ZIP, View ZIP Contents, CSV to Excel, Excel to CSV, Markdown to HTML, Compare Files & Folders\* (side-by-side text/code/PDF/Word/Excel/PowerPoint/hex diff with merge, folder and ZIP compare, image compare) |
 | Calculators | GST Calculator (CGST/SGST/IGST, cess), Loan EMI Calculator, Date & Age Calculator, Percentage Calculator, Unit Converter (incl. acre, cent, guntha, tola), Number to Words\* (lakh/crore, cheque amounts), SIP Calculator\* (SIP, step-up, lump sum) |
 | Images | Compress Image, Resize Image, Convert Image (JPG / PNG / WebP), Rotate / Flip Image, Watermark Image, Image to Text (OCR), Crop & Flip Image\* (passport and other ratios) |
 
 \* Runs entirely in the browser (`wwwroot/ui/apps/`): files are not uploaded and the server does no work.
+
+## Security
+
+- **Headers on every response:** a strict Content-Security-Policy (same-origin only, no
+  inline scripts, no `eval`), HSTS over HTTPS, `X-Frame-Options: DENY`, `nosniff`,
+  `Referrer-Policy`, `Permissions-Policy`, and cross-origin opener/resource policies.
+  `web.config` removes the IIS `Server` and `X-Powered-By` headers and allows only GET,
+  HEAD and POST.
+- **Rate limiting:** `/api/tools` and `/api/inspect` allow `RATE_LIMIT_PER_MINUTE`
+  requests per visitor (default 120), using the client address Azure passes in
+  `X-Client-IP` / `X-Forwarded-For`.
+- **Hostile input limits:** uploads are capped by `MAX_UPLOAD_MB`; images over 120
+  megapixels are refused before decoding; PDF pages are rendered at no more than about 50
+  megapixels; ZIP extraction counts the bytes actually written (500 MB cap) and rejects
+  paths that escape the folder; Office files that expand more than 1000:1 are refused;
+  XML is parsed with DTDs disabled; user-supplied regular expressions run with a timeout.
+- **Quantum-safe cryptography:** PDF passwords use AES-256 only (never RC4 or AES-128).
+  Hashes default to SHA-256/512 and SHA3 (FIPS 202); MD5 and SHA-1 are labelled legacy.
+  The in-browser encryption tool uses X-Wing (ML-KEM-768, NIST FIPS 203, combined with
+  X25519) and AES-256-GCM, and signatures use ML-DSA-65 (FIPS 204), through the audited
+  [noble-post-quantum](https://github.com/paulmillr/noble-post-quantum) library (MIT),
+  vendored in `wwwroot/vendor/noble`. Keys, passwords and files for these tools never
+  leave the browser.
+- **TLS:** set *Minimum inbound TLS version* to 1.3 and *HTTPS only* in the App Service
+  TLS/SSL settings. Post-quantum key exchange on the TLS connection itself depends on
+  Azure's front end and the visitor's browser.
 
 Office to PDF and HTML to PDF are not offered: they need LibreOffice, which can't run
 on a Windows App Service.

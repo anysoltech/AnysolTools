@@ -46,7 +46,7 @@ public static class Optimize
             if (filters is ["/DCTDecode"])
             {
                 wasJpeg = true;
-                return SKBitmap.Decode(img.Stream.Value);
+                return Images.Decode(img.Stream.Value, 60_000_000);
             }
             string[] lossless = ["/FlateDecode", "/ASCII85Decode", "/ASCIIHexDecode", "/LZWDecode", "/RunLengthDecode"];
             if (filters.All(f => lossless.Contains(f)))

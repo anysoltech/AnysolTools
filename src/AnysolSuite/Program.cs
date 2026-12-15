@@ -8,6 +8,8 @@ using AnysolSuite;
 using AnysolSuite.Tools;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.StaticFiles;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 var settings = AppSettings.FromEnvironment();
@@ -37,6 +39,28 @@ builder.Services.Configure<FormOptions>(o =>
     o.ValueLengthLimit = 25 * 1024 * 1024; // the editor sends images inside a form field
     o.ValueCountLimit = 60;
 });
+// Per-visitor limits on the processing endpoints, so one client can't monopolise the server.
+// Static files and the page itself are not limited.
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.OnRejected = async (ctx, ct) =>
+    {
+        if (ctx.Lease.TryGetMetadata(MetadataName.RetryAfter, out var wait))
+            ctx.HttpContext.Response.Headers.RetryAfter = ((int)Math.Ceiling(wait.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        await ctx.HttpContext.Response.WriteAsJsonAsync(new { error = "Too many requests. Please wait a moment and try again." }, ct);
+    };
+    o.AddPolicy("tools", ctx => RateLimitPartition.GetTokenBucketLimiter(
+        SecurityHeaders.ClientKey(ctx),
+        _ => new TokenBucketRateLimiterOptions
+        {
+            TokenLimit = settings.RatePerMinute,
+            TokensPerPeriod = settings.RatePerMinute,
+            ReplenishmentPeriod = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true,
+        }));
+});
 
 var app = builder.Build();
 Fonts.Register();
@@ -48,11 +72,10 @@ app.Use(async (ctx, next) =>
     // web.config raises IIS's own request filtering limit to match.
     var limit = ctx.Features.Get<IHttpMaxRequestBodySizeFeature>();
     if (limit is { IsReadOnly: false }) limit.MaxRequestBodySize = (settings.MaxUploadMb + 30L) * 1024 * 1024;
-    ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
-    ctx.Response.Headers["Referrer-Policy"] = "same-origin";
-    ctx.Response.Headers["X-Frame-Options"] = "DENY";
+    SecurityHeaders.Apply(ctx);
     await next();
 });
+app.UseRateLimiter();
 
 var types = new FileExtensionContentTypeProvider();
 types.Mappings[".mjs"] = "text/javascript";
@@ -66,11 +89,11 @@ var indexPath = Path.Combine(app.Environment.WebRootPath, "index.html");
 var indexHtml = File.ReadAllText(indexPath).Replace("__V__", assetVersion);
 app.Use(async (ctx, next) =>
 {
-    if (ctx.Request.Path.Value is "/" or "/index.html" && HttpMethods.IsGet(ctx.Request.Method))
+    if (ctx.Request.Path.Value is "/" or "/index.html" && (HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method)))
     {
         ctx.Response.ContentType = "text/html; charset=utf-8";
         ctx.Response.Headers.CacheControl = "no-cache";
-        await ctx.Response.WriteAsync(indexHtml);
+        if (HttpMethods.IsGet(ctx.Request.Method)) await ctx.Response.WriteAsync(indexHtml);
         return;
     }
     await next();
@@ -159,14 +182,14 @@ app.MapPost("/api/inspect/{what}", async (string what, HttpRequest req, JobRunne
     };
     if (fn is null) return Results.Json(new { error = "Unknown inspector." }, statusCode: 404);
     return await runner.Inspect(req, fn);
-});
+}).RequireRateLimiting("tools");
 
 app.MapPost("/api/tools/{id}", async (string id, HttpContext ctx, JobRunner runner) =>
 {
     var tool = Registry.Find(id);
     if (tool is null || !tool.IsAvailable) return Results.Json(new { error = "Unknown tool." }, statusCode: 404);
     return await runner.Run(tool, ctx);
-});
+}).RequireRateLimiting("tools");
 
 app.Run();
 
