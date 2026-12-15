@@ -169,6 +169,8 @@ app.MapGet("/api/config", () => Results.Json(new
     app_name = settings.AppName,
     max_upload_mb = settings.MaxUploadMb,
     max_files = settings.MaxFiles,
+    // shown on the Privacy, Terms and Contact pages; set in the App Service configuration
+    legal = new { contact_email = settings.ContactEmail, grievance_officer = settings.GrievanceOfficer, address = settings.LegalAddress },
     tools = Registry.PublicList(),
 }, json));
 

@@ -29,6 +29,19 @@ public class ApiTests(AppFactory factory) : ApiTest(factory)
     }
 
     [Fact]
+    public async Task Legal_pages_and_contact_settings_are_served()
+    {
+        var json = JsonDocument.Parse(await Client.GetStringAsync("/api/config")).RootElement;
+        Assert.True(json.GetProperty("legal").TryGetProperty("contact_email", out _));
+        var legal = await Client.GetStringAsync("/ui/legal.mjs");
+        foreach (var s in new[] { "Privacy Policy", "Terms of Use", "Cookie Policy", "Grievance Officer", "Open-source licences" })
+            Assert.Contains(s, legal);
+        var page = await Client.GetStringAsync("/");
+        Assert.Contains("#/privacy", page);
+        Assert.Contains("class=\"consent\"", page);
+    }
+
+    [Fact]
     public async Task Browser_tools_are_listed_and_never_run_on_the_server()
     {
         var json = JsonDocument.Parse(await Client.GetStringAsync("/api/config")).RootElement;
