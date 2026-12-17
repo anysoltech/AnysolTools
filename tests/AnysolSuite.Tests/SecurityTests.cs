@@ -41,6 +41,42 @@ public class SecurityTests(AppFactory factory) : ApiTest(factory)
     }
 
     [Fact]
+    public async Task Uploads_must_really_be_the_file_type_they_claim()
+    {
+        var msg = await Error(await Run("compress", "fake.pdf", Encoding.ASCII.GetBytes("MZ this is not a pdf")), 400);
+        Assert.Contains("doesn't look like a real PDF", msg);
+        await Error(await Run("compress-image", "fake.png", Encoding.ASCII.GetBytes("<script>alert(1)</script>")), 400);
+    }
+
+    [Fact]
+    public async Task Other_websites_cannot_call_the_api()
+    {
+        var req = new HttpRequestMessage(HttpMethod.Post, "/api/tools/word-counter") { Content = new MultipartFormDataContent { { new StringContent("hi"), "text" } } };
+        req.Headers.Add("Origin", "https://evil.example");
+        Assert.Equal(System.Net.HttpStatusCode.Forbidden, (await Client.SendAsync(req)).StatusCode);
+        var site = new HttpRequestMessage(HttpMethod.Post, "/api/tools/word-counter") { Content = new MultipartFormDataContent { { new StringContent("hi"), "text" } } };
+        site.Headers.Add("Sec-Fetch-Site", "cross-site");
+        Assert.Equal(System.Net.HttpStatusCode.Forbidden, (await Client.SendAsync(site)).StatusCode);
+        var same = new HttpRequestMessage(HttpMethod.Post, "/api/tools/word-counter") { Content = new MultipartFormDataContent { { new StringContent("hi there"), "text" } } };
+        same.Headers.Add("Origin", Client.BaseAddress!.GetLeftPart(UriPartial.Authority));
+        same.Headers.Add("Sec-Fetch-Site", "same-origin");
+        Assert.True((await Client.SendAsync(same)).IsSuccessStatusCode);
+    }
+
+    [Fact]
+    public async Task Config_is_cached_under_the_asset_version_and_security_txt_is_published()
+    {
+        var page = await Client.GetStringAsync("/");
+        var v = System.Text.RegularExpressions.Regex.Match(page, "asset-version\" content=\"([^\"]+)").Groups[1].Value;
+        var r = await Client.GetAsync($"/api/config?v={v}");
+        Assert.Contains("immutable", r.Headers.CacheControl?.ToString());
+        Assert.Equal("no-cache", (await Client.GetAsync("/api/config")).Headers.CacheControl?.ToString());
+        var txt = await Client.GetStringAsync("/.well-known/security.txt");
+        Assert.Contains("Contact: ", txt);
+        Assert.Contains("Expires: ", txt);
+    }
+
+    [Fact]
     public void Client_address_comes_from_the_front_end_headers()
     {
         static string Key(params (string, string)[] headers)

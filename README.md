@@ -7,7 +7,7 @@ temporary folder that is deleted as soon as the result has been sent back.
 Built with **ASP.NET Core on .NET 10 (LTS)** and deployed to a **Windows Azure App
 Service** (`anysoltools`).
 
-## Tools (86)
+## Tools (91)
 
 | Group | Tools |
 |---|---|
@@ -18,13 +18,13 @@ Service** (`anysoltools`).
 | Convert from PDF | PDF to Word, PDF to Excel, PDF to PowerPoint, PDF to JPG/PNG, PDF to Text, PDF to TIFF (multi-page, colour / gray / fax G4), Make PDF Look Scanned, Extract Images |
 | Convert to PDF | JPG (and PNG, WebP, BMP, GIF, TIFF) to PDF |
 | Security | Protect (AES-256), Unlock, Edit Metadata, Redact (true redaction of words, emails, numbers), Compare PDF (visual diff), Remove Hidden Data (metadata, scripts, attachments, comments) |
-| Text | Word Counter, Case Converter, Compare Text (line diff), Sort & Clean Lines, Find & Replace (with regex), Lorem Ipsum Generator |
+| Text | Word Counter, Case Converter, Compare Text (line diff), Sort & Clean Lines, Find & Replace (with regex), Lorem Ipsum Generator, Text to Speech\* |
 | Developer | JSON Formatter, XML Formatter, Base64, URL Encode/Decode, UUID Generator (v4/v7), JWT Decoder, Timestamp Converter, CSV ⇄ JSON, Regex Tester\*, Color Converter & contrast checker\*, Number Base Converter\* |
-| Encryption | Quantum-safe Encrypt\* (files and text; password or ML-KEM-768 + X25519 public key; AES-256-GCM), Quantum-safe Signatures\* (ML-DSA-65), Password Strength Checker\*, Hash Generator (SHA-2, SHA3, HMAC; MD5/SHA-1 marked legacy), File Checksum, Password Generator |
+| Encryption | Quantum-safe Encrypt\* (files and text; password or ML-KEM-768 + X25519 public key; AES-256-GCM), Quantum-safe Signatures\* (ML-DSA-65), Password Strength Checker\*, 2FA Code Generator\* (TOTP), Hash Generator (SHA-2, SHA3, HMAC; MD5/SHA-1 marked legacy), File Checksum, Password Generator |
 | QR & Barcode | QR Code Generator (link, Wi-Fi, UPI, WhatsApp, vCard, email, SMS), Barcode Generator (Code 128, EAN-13, UPC-A, Code 39, ITF, Data Matrix, PDF417), Scan QR / Barcode from an image |
 | Files | Create ZIP, Extract ZIP, View ZIP Contents, CSV to Excel, Excel to CSV, Markdown to HTML, Compare Files & Folders\* (side-by-side text/code/PDF/Word/Excel/PowerPoint/hex diff with merge, folder and ZIP compare, image compare) |
 | Calculators | GST Calculator (CGST/SGST/IGST, cess), Loan EMI Calculator, Date & Age Calculator, Percentage Calculator, Unit Converter (incl. acre, cent, guntha, tola), Number to Words\* (lakh/crore, cheque amounts), SIP Calculator\* (SIP, step-up, lump sum) |
-| Images | Compress Image, Resize Image, Convert Image (JPG / PNG / WebP), Rotate / Flip Image, Watermark Image, Image to Text (OCR), Crop & Flip Image\* (passport and other ratios) |
+| Images | Compress Image, Resize Image, Convert Image (JPG / PNG / WebP), Rotate / Flip Image, Watermark Image, Image to Text (OCR), Crop & Flip Image\* (passport and other ratios), Remove Photo Location & Metadata\* (lossless for JPEG/PNG), Image to Base64\*, SVG to PNG\* |
 
 \* Runs entirely in the browser (`wwwroot/ui/apps/`): files are not uploaded and the server does no work.
 
@@ -56,6 +56,15 @@ stateless, and this stops Azure setting its `ARRAffinity` cookies.
 - **Rate limiting:** `/api/tools` and `/api/inspect` allow `RATE_LIMIT_PER_MINUTE`
   requests per visitor (default 120), using the client address Azure passes in
   `X-Client-IP` / `X-Forwarded-For`.
+- **Only this site may use the API:** POSTs that browsers mark as cross-site
+  (`Sec-Fetch-Site`, or a foreign `Origin`) are refused, so other websites can't use the
+  server as a free backend.
+- **Overload protection:** at most `MAX_CONCURRENT_JOBS` tools run at once and
+  `MAX_QUEUED_JOBS` wait; beyond that the server answers "busy" before reading the upload.
+  A job that runs past `TOOL_TIMEOUT_SECONDS` (default 300) is reported as too slow.
+- **Real file types:** every upload's first bytes must match its extension (PDF, PNG, JPEG,
+  GIF, WebP, BMP, TIFF, ZIP/Office), so renamed files never reach a parser.
+- **`/.well-known/security.txt`** (RFC 9116) tells researchers how to report a problem.
 - **Hostile input limits:** uploads are capped by `MAX_UPLOAD_MB`; images over 120
   megapixels are refused before decoding; PDF pages are rendered at no more than about 50
   megapixels; ZIP extraction counts the bytes actually written (500 MB cap) and rejects

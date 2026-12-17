@@ -404,6 +404,16 @@ public static class Registry
             "Sign files and text with ML-DSA (NIST FIPS 204) and check signatures, so anyone can verify who sent it.");
         yield return App("password-strength", "Password Strength Checker", "Encryption", "gauge", "passcheck",
             "See how long a password would hold out against guessing, what makes it weak, and how to fix it.");
+        yield return App("totp-generator", "2FA Code Generator", "Encryption", "otp", "totp",
+            "Get the 6-digit sign-in codes for an authenticator setup key or QR link, to test or back up 2FA.");
+        yield return App("photo-privacy", "Remove Photo Location & Metadata", "Images", "eyeoff", "photometa",
+            "See and remove the GPS location, camera and date hidden in photos before you share them. No quality loss.");
+        yield return App("image-base64", "Image to Base64", "Images", "b64", "imgb64",
+            "Turn an image into a Base64 data URI for HTML, CSS or JSON, or decode Base64 back into an image.");
+        yield return App("svg-to-png", "SVG to PNG", "Images", "svg", "svgpng",
+            "Convert SVG graphics to PNG, JPG or WebP at any size, with a transparent or solid background.");
+        yield return App("text-to-speech", "Text to Speech", "Text", "speaker", "tts",
+            "Hear any text read aloud in English, Hindi and other languages, at the speed you like.");
         yield return App("crop-image", "Crop & Flip Image", "Images", "crop2", "cropimage",
             "Crop with preset ratios such as passport size, rotate, flip and resize, then save as JPG, PNG or WebP.");
     }
