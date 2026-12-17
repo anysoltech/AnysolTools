@@ -73,6 +73,12 @@ app.Use(async (ctx, next) =>
     var limit = ctx.Features.Get<IHttpMaxRequestBodySizeFeature>();
     if (limit is { IsReadOnly: false }) limit.MaxRequestBodySize = (settings.MaxUploadMb + 30L) * 1024 * 1024;
     SecurityHeaders.Apply(ctx);
+    if (ctx.Request.Path.StartsWithSegments("/api") && HttpMethods.IsPost(ctx.Request.Method) && SecurityHeaders.IsCrossSite(ctx.Request))
+    {
+        ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+        await ctx.Response.WriteAsJsonAsync(new { error = "This service can only be used from its own website." });
+        return;
+    }
     await next();
 });
 app.UseRateLimiter();
@@ -164,7 +170,19 @@ var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 
 app.MapGet("/healthz", () => Results.Json(new { status = "ok" }));
 
-app.MapGet("/api/config", () => Results.Json(new
+// RFC 9116: tells security researchers how to report a vulnerability.
+app.MapGet("/.well-known/security.txt", (HttpContext ctx) =>
+{
+    var site = $"https://{ctx.Request.Host}";
+    var contact = settings.ContactEmail.Length > 0 ? $"mailto:{settings.ContactEmail}" : $"{site}/#/privacy";
+    var expires = DateTime.UtcNow.Date.AddDays(365).ToString("yyyy-MM-dd'T'00:00:00'Z'", System.Globalization.CultureInfo.InvariantCulture);
+    return Results.Text($"Contact: {contact}\nExpires: {expires}\nPreferred-Languages: en\nPolicy: {site}/#/terms\nCanonical: {site}/.well-known/security.txt\n", "text/plain; charset=utf-8");
+});
+app.MapGet("/robots.txt", () => Results.Text("User-agent: *\nDisallow: /api/\n", "text/plain; charset=utf-8"));
+
+// The tool list only changes with a deploy, so it is serialised and compressed once, and cached by
+// browsers for good under the asset version (about 12 KB over the wire, then nothing on repeat visits).
+var configJson = JsonSerializer.SerializeToUtf8Bytes(new
 {
     app_name = settings.AppName,
     max_upload_mb = settings.MaxUploadMb,
@@ -172,7 +190,32 @@ app.MapGet("/api/config", () => Results.Json(new
     // shown on the Privacy, Terms and Contact pages; set in the App Service configuration
     legal = new { contact_email = settings.ContactEmail, grievance_officer = settings.GrievanceOfficer, address = settings.LegalAddress },
     tools = Registry.PublicList(),
-}, json));
+}, json);
+byte[] Squeeze(bool br)
+{
+    using var ms = new MemoryStream();
+    using (Stream z = br ? new System.IO.Compression.BrotliStream(ms, System.IO.Compression.CompressionLevel.SmallestSize, true)
+                         : new System.IO.Compression.GZipStream(ms, System.IO.Compression.CompressionLevel.SmallestSize, true))
+        z.Write(configJson);
+    return ms.ToArray();
+}
+var configBr = new Lazy<byte[]>(() => Squeeze(true));
+var configGz = new Lazy<byte[]>(() => Squeeze(false));
+app.MapGet("/api/config", async (HttpContext ctx) =>
+{
+    var r = ctx.Response;
+    r.ContentType = "application/json; charset=utf-8";
+    r.Headers.CacheControl = ctx.Request.Query["v"] == assetVersion ? "public, max-age=31536000, immutable" : "no-cache";
+    r.Headers.ETag = $"\"{assetVersion}\"";
+    r.Headers.Vary = "Accept-Encoding";
+    if (ctx.Request.Headers.IfNoneMatch == $"\"{assetVersion}\"") { r.StatusCode = StatusCodes.Status304NotModified; return; }
+    var accept = ctx.Request.Headers.AcceptEncoding.ToString();
+    var body = configJson;
+    if (accept.Contains("br", StringComparison.OrdinalIgnoreCase)) { r.Headers.ContentEncoding = "br"; body = configBr.Value; }
+    else if (accept.Contains("gzip", StringComparison.OrdinalIgnoreCase)) { r.Headers.ContentEncoding = "gzip"; body = configGz.Value; }
+    r.ContentLength = body.Length;
+    await r.Body.WriteAsync(body);
+});
 
 app.MapPost("/api/inspect/{what}", async (string what, HttpRequest req, JobRunner runner) =>
 {
