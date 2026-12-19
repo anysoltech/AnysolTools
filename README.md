@@ -7,24 +7,24 @@ temporary folder that is deleted as soon as the result has been sent back.
 Built with **ASP.NET Core on .NET 10 (LTS)** and deployed to a **Windows Azure App
 Service** (`anysoltools`).
 
-## Tools (95)
+## Tools (101)
 
 | Group | Tools |
 |---|---|
 | Edit & Sign | Edit PDF (text, images, rectangles, ellipses, highlight, whiteout, freehand), Sign PDF (draw / type / upload), Fill PDF Form, Header & Footer (with Bates numbering), Add Page Numbers, Watermark, Add Logo to PDF (image stamp with transparency) |
 | Organize | Merge, Split (ranges, every page, every N pages, bookmarks, file size), Organize Pages (visual thumbnails across several PDFs), Reorder Pages, Remove Pages, Remove Blank Pages, Rotate, Alternate & Mix |
 | Optimize | Compress, OCR (searchable scans), Grayscale, Flatten, Repair |
-| Page Layout | Crop (automatic or by margins), Resize Pages, Pages per Sheet (2/4/6/9-up), Split Pages in Half |
+| Page Layout | Crop (automatic or by margins), Resize Pages, Pages per Sheet (2/4/6/9-up), PDF Booklet (print and fold, left or right binding), Split Pages in Half |
 | Convert from PDF | PDF to Word, PDF to Excel, PDF to PowerPoint, PDF to JPG/PNG, PDF to Text, PDF to TIFF (multi-page, colour / gray / fax G4), Make PDF Look Scanned, Extract Images |
-| Convert to PDF | JPG (and PNG, WebP, BMP, GIF, TIFF) to PDF |
+| Convert to PDF | JPG (and PNG, WebP, BMP, GIF, TIFF) to PDF, Text to PDF (page and line numbers) |
 | Security | Protect (AES-256), Unlock, Edit Metadata, Redact (true redaction of words, emails, numbers), Compare PDF (visual diff), Remove Hidden Data (metadata, scripts, attachments, comments) |
 | Text | Word Counter, Case Converter, Compare Text (line diff), Sort & Clean Lines, Find & Replace (with regex), Lorem Ipsum Generator, Text to Speech\*, Typing Speed Test\* |
-| Developer | JSON Formatter, XML Formatter, Base64, URL Encode/Decode, UUID Generator (v4/v7), JWT Decoder, Timestamp Converter, CSV ⇄ JSON, Regex Tester\*, Color Converter & contrast checker\*, Number Base Converter\* |
+| Developer | JSON Formatter, XML Formatter, Base64, URL Encode/Decode, UUID Generator (v4/v7), JWT Decoder, Timestamp Converter, CSV ⇄ JSON, Regex Tester\*, Color Converter & contrast checker\*, Number Base Converter\*, Cron Expression Explainer\* |
 | Encryption | Quantum-safe Encrypt\* (files and text; password or ML-KEM-768 + X25519 public key; AES-256-GCM), Quantum-safe Signatures\* (ML-DSA-65), Password Strength Checker\*, 2FA Code Generator\* (TOTP), Hash Generator (SHA-2, SHA3, HMAC; MD5/SHA-1 marked legacy), File Checksum, Password Generator |
 | QR & Barcode | QR Code Generator (link, Wi-Fi, UPI, WhatsApp, vCard, email, SMS), Barcode Generator (Code 128, EAN-13, UPC-A, Code 39, ITF, Data Matrix, PDF417), Scan QR / Barcode from an image |
 | Files | Create ZIP, Extract ZIP, View ZIP Contents, CSV to Excel, Excel to CSV, Markdown to HTML, Compare Files & Folders\* (side-by-side text/code/PDF/Word/Excel/PowerPoint/hex diff with merge, folder and ZIP compare, image compare), Screen Recorder\* (screen, window or tab, with microphone) |
-| Calculators | GST Invoice Generator (PDF tax invoice with CGST/SGST or IGST, amount in words), GST Calculator (CGST/SGST/IGST, cess), Loan EMI Calculator, Date & Age Calculator, Percentage Calculator, Unit Converter (incl. acre, cent, guntha, tola), Number to Words\* (lakh/crore, cheque amounts), SIP Calculator\* (SIP, step-up, lump sum) |
-| Images | Compress Image, Resize Image, Convert Image (JPG / PNG / WebP), Rotate / Flip Image, Watermark Image, Image to Text (OCR), Crop & Flip Image\* (passport and other ratios), Remove Photo Location & Metadata\* (lossless for JPEG/PNG), Image to Base64\*, SVG to PNG\*, Photo Collage\*, Favicon Generator\* (ICO + PNG sizes + manifest), Color Palette from Image\* |
+| Calculators | GST Invoice Generator (PDF tax invoice with CGST/SGST or IGST, amount in words), GST Calculator (CGST/SGST/IGST, cess), Loan EMI Calculator, Date & Age Calculator, Percentage Calculator, Unit Converter (incl. acre, cent, guntha, tola), Number to Words\* (lakh/crore, cheque amounts), SIP Calculator\* (SIP, step-up, lump sum), Income Tax Calculator\* (FY 2026-27, new vs old regime), FD & RD Calculator\* |
+| Images | Compress Image, Resize Image, Convert Image (JPG / PNG / WebP), Rotate / Flip Image, Watermark Image, Image to Text (OCR), Crop & Flip Image\* (passport and other ratios), Remove Photo Location & Metadata\* (lossless for JPEG/PNG), Image to Base64\*, SVG to PNG\*, Photo Collage\*, Favicon Generator\* (ICO + PNG sizes + manifest), Color Palette from Image\*, Blur & Hide Parts of an Image\* (pixelate, blur, black box) |
 
 \* Runs entirely in the browser (`wwwroot/ui/apps/`): files are not uploaded and the server does no work.
 

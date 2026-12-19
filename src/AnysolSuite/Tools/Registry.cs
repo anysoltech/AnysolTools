@@ -161,6 +161,16 @@ public static class Registry
                         C(("auto", "Best fit"), ("portrait", "Portrait"), ("landscape", "Landscape"))),
                     Opt("border", "Page borders", "select", "no", C(("no", "No"), ("yes", "Yes"))),
                 ] },
+            new() { Id = "booklet", Name = "PDF Booklet", Group = "Page Layout", Icon = "book", Run = Organize.Booklet,
+                Desc = "Arrange pages to print double-sided and fold into a booklet or zine, in the right order.",
+                Accept = Pdf, Cta = "Make booklet", Options =
+                [
+                    Opt("size", "Sheet size", "select", "a4", SizeChoices),
+                    Opt("binding", "Binding", "select", "left", C(("left", "Left (English, Hindi)"), ("right", "Right (Arabic, Urdu)"))),
+                    Opt("margin", "Margin", "select", "small", C(("none", "None"), ("small", "Small"), ("large", "Large"))),
+                    Opt("fold_line", "Fold mark", "select", "no", C(("no", "No"), ("yes", "Yes"))),
+                ],
+                Help = "Print double-sided, flipping on the short edge, then fold the stack in half." },
             new() { Id = "split-half", Name = "Split Pages in Half", Group = "Page Layout", Icon = "half", Run = Organize.SplitHalf,
                 Desc = "Cut each page into two, for scanned book spreads or A3 sheets.",
                 Accept = Pdf, Cta = "Split pages", Options =
@@ -424,6 +434,14 @@ public static class Registry
             "Pick out the main colours of a photo or logo, with HEX and RGB codes and CSS to copy.");
         yield return App("screen-recorder", "Screen Recorder", "Files", "record", "screenrec",
             "Record your screen, a window or a tab, with optional microphone, and save it as a video. Nothing is uploaded.");
+        yield return App("image-redact", "Blur & Hide Parts of an Image", "Images", "blur", "redact",
+            "Pixelate, blur or black out faces, number plates and account numbers in a photo or screenshot.");
+        yield return App("cron-explainer", "Cron Expression Explainer", "Developer", "clock", "cron",
+            "See what a cron schedule means in plain English and when it will run next.");
+        yield return App("income-tax-calculator", "Income Tax Calculator", "Calculators", "tax", "incometax",
+            "Compare the new and old tax regimes for FY 2026-27 and see which one saves you more.");
+        yield return App("fd-rd-calculator", "FD & RD Calculator", "Calculators", "piggy", "fdrd",
+            "Work out the maturity value and interest of a fixed deposit or recurring deposit.");
         yield return App("typing-test", "Typing Speed Test", "Text", "keyboard", "typing",
             "Measure your typing speed in words per minute and your accuracy, over 30 seconds to 2 minutes.");
     }
@@ -638,6 +656,18 @@ public static class Registry
             Accept = [".xlsx", ".xlsm"], Cta = "Convert to CSV", Options =
             [
                 Opt("delimiter", "Delimiter", "select", "comma", C(("comma", "Comma"), ("semicolon", "Semicolon"), ("tab", "Tab (TSV)"))),
+            ] };
+        yield return new() { Id = "text-to-pdf", Name = "Text to PDF", Group = "Convert to PDF", Icon = "text", Run = TextPdf.Run,
+            Desc = "Turn plain text, notes or code into a neat PDF with page numbers and optional line numbers.",
+            Accept = None, Cta = "Create PDF", Options =
+            [
+                Opt("text", "Text", "textarea"),
+                Opt("title", "Title (optional)"),
+                Opt("font", "Font", "select", "sans", C(("sans", "Sans"), ("serif", "Serif"), ("mono", "Monospace (code)"))),
+                Opt("font_size", "Font size", "number", "11"),
+                Opt("size", "Page size", "select", "a4", SizeChoices),
+                Opt("orientation", "Orientation", "select", "portrait", C(("portrait", "Portrait"), ("landscape", "Landscape"))),
+                Opt("line_numbers", "Line numbers", "select", "no", C(("no", "No"), ("yes", "Yes"))),
             ] };
         yield return new() { Id = "markdown-to-html", Name = "Markdown to HTML", Group = "Files", Icon = "code", Run = FileTools.MarkdownToHtml,
             Desc = "Turn Markdown, with tables and task lists, into a clean, styled HTML page.",
