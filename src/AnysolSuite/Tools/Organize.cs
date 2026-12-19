@@ -308,6 +308,48 @@ public static class Organize
         return Pdf.Save(w, c.Out($"{Pdf.Stem(c.First)}_{n}-up.pdf"));
     }
 
+    /// <summary>Booklet: pages arranged two to a side so the printed, folded stack reads in order.
+    /// Sheet i (0-based) carries pages [n-1-2i | 2i] on the front and [2i+1 | n-2-2i] on the back.</summary>
+    public static string Booklet(ToolContext c)
+    {
+        using var check = Pdf.Open(c.First);
+        using var form = XPdfForm.FromFile(c.First);
+        var count = check.PageCount;
+        var n = (count + 3) / 4 * 4;
+        var portrait = Sizes.GetValueOrDefault(c.Str("size", "a4"), Sizes["a4"]);
+        double SW = portrait.Height, SH = portrait.Width, half = SW / 2;
+        var rtl = c.Str("binding", "left") == "right";
+        var margin = c.Str("margin", "small") switch { "none" => 0.0, "large" => 28.0, _ => 12.0 };
+        var marks = c.Str("fold_line", "no") == "yes";
+        using var w = new PdfDocument();
+        void Side(int left, int right)
+        {
+            if (rtl) (left, right) = (right, left);
+            var sheet = w.AddPage();
+            sheet.Width = XUnit.FromPoint(SW);
+            sheet.Height = XUnit.FromPoint(SH);
+            using var gfx = XGraphics.FromPdfPage(sheet);
+            foreach (var (page, x) in new[] { (left, 0.0), (right, half) })
+            {
+                if (page >= count) continue; // padding pages stay blank
+                form.PageIndex = page;
+                double bw = form.PointWidth, bh = form.PointHeight;
+                double cw = half - 2 * margin, ch = SH - 2 * margin;
+                var s = Math.Min(cw / bw, ch / bh);
+                // pages sit against the fold, so the spread looks like a bound book
+                var x0 = x == 0 ? half - margin - bw * s : half + margin;
+                DrawPage(gfx, form, page, new XRect(x0, (SH - bh * s) / 2, bw * s, bh * s));
+            }
+            if (marks) gfx.DrawLine(new XPen(XColor.FromArgb(170, 170, 170), 0.4) { DashStyle = XDashStyle.Dash }, half, 0, half, 14);
+        }
+        for (var i = 0; i < n / 4; i++)
+        {
+            Side(n - 1 - 2 * i, 2 * i);
+            Side(2 * i + 1, n - 2 - 2 * i);
+        }
+        return Pdf.Save(w, c.Out($"{Pdf.Stem(c.First)}_booklet.pdf"));
+    }
+
     public static string SplitHalf(ToolContext c)
     {
         var vertical = c.Str("direction", "vertical") != "horizontal";
