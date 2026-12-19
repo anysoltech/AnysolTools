@@ -7,7 +7,7 @@ temporary folder that is deleted as soon as the result has been sent back.
 Built with **ASP.NET Core on .NET 10 (LTS)** and deployed to a **Windows Azure App
 Service** (`anysoltools`).
 
-## Tools (91)
+## Tools (95)
 
 | Group | Tools |
 |---|---|
@@ -18,15 +18,25 @@ Service** (`anysoltools`).
 | Convert from PDF | PDF to Word, PDF to Excel, PDF to PowerPoint, PDF to JPG/PNG, PDF to Text, PDF to TIFF (multi-page, colour / gray / fax G4), Make PDF Look Scanned, Extract Images |
 | Convert to PDF | JPG (and PNG, WebP, BMP, GIF, TIFF) to PDF |
 | Security | Protect (AES-256), Unlock, Edit Metadata, Redact (true redaction of words, emails, numbers), Compare PDF (visual diff), Remove Hidden Data (metadata, scripts, attachments, comments) |
-| Text | Word Counter, Case Converter, Compare Text (line diff), Sort & Clean Lines, Find & Replace (with regex), Lorem Ipsum Generator, Text to Speech\* |
+| Text | Word Counter, Case Converter, Compare Text (line diff), Sort & Clean Lines, Find & Replace (with regex), Lorem Ipsum Generator, Text to Speech\*, Typing Speed Test\* |
 | Developer | JSON Formatter, XML Formatter, Base64, URL Encode/Decode, UUID Generator (v4/v7), JWT Decoder, Timestamp Converter, CSV ⇄ JSON, Regex Tester\*, Color Converter & contrast checker\*, Number Base Converter\* |
 | Encryption | Quantum-safe Encrypt\* (files and text; password or ML-KEM-768 + X25519 public key; AES-256-GCM), Quantum-safe Signatures\* (ML-DSA-65), Password Strength Checker\*, 2FA Code Generator\* (TOTP), Hash Generator (SHA-2, SHA3, HMAC; MD5/SHA-1 marked legacy), File Checksum, Password Generator |
 | QR & Barcode | QR Code Generator (link, Wi-Fi, UPI, WhatsApp, vCard, email, SMS), Barcode Generator (Code 128, EAN-13, UPC-A, Code 39, ITF, Data Matrix, PDF417), Scan QR / Barcode from an image |
-| Files | Create ZIP, Extract ZIP, View ZIP Contents, CSV to Excel, Excel to CSV, Markdown to HTML, Compare Files & Folders\* (side-by-side text/code/PDF/Word/Excel/PowerPoint/hex diff with merge, folder and ZIP compare, image compare) |
-| Calculators | GST Calculator (CGST/SGST/IGST, cess), Loan EMI Calculator, Date & Age Calculator, Percentage Calculator, Unit Converter (incl. acre, cent, guntha, tola), Number to Words\* (lakh/crore, cheque amounts), SIP Calculator\* (SIP, step-up, lump sum) |
-| Images | Compress Image, Resize Image, Convert Image (JPG / PNG / WebP), Rotate / Flip Image, Watermark Image, Image to Text (OCR), Crop & Flip Image\* (passport and other ratios), Remove Photo Location & Metadata\* (lossless for JPEG/PNG), Image to Base64\*, SVG to PNG\* |
+| Files | Create ZIP, Extract ZIP, View ZIP Contents, CSV to Excel, Excel to CSV, Markdown to HTML, Compare Files & Folders\* (side-by-side text/code/PDF/Word/Excel/PowerPoint/hex diff with merge, folder and ZIP compare, image compare), Screen Recorder\* (screen, window or tab, with microphone) |
+| Calculators | GST Invoice Generator (PDF tax invoice with CGST/SGST or IGST, amount in words), GST Calculator (CGST/SGST/IGST, cess), Loan EMI Calculator, Date & Age Calculator, Percentage Calculator, Unit Converter (incl. acre, cent, guntha, tola), Number to Words\* (lakh/crore, cheque amounts), SIP Calculator\* (SIP, step-up, lump sum) |
+| Images | Compress Image, Resize Image, Convert Image (JPG / PNG / WebP), Rotate / Flip Image, Watermark Image, Image to Text (OCR), Crop & Flip Image\* (passport and other ratios), Remove Photo Location & Metadata\* (lossless for JPEG/PNG), Image to Base64\*, SVG to PNG\*, Photo Collage\*, Favicon Generator\* (ICO + PNG sizes + manifest), Color Palette from Image\* |
 
 \* Runs entirely in the browser (`wwwroot/ui/apps/`): files are not uploaded and the server does no work.
+
+## Size and speed
+
+- CI minifies our own scripts and styles with esbuild after `dotnet publish`; the
+  pdf.js and noble files are shipped already minified.
+- Versioned files (`?v=`) are compressed once with Brotli/gzip at the highest level, kept in
+  memory and cached by browsers for a year; the home page and `/api/config` are compressed
+  once at start-up and revalidated with an ETag.
+- The home page preloads the tool list, and pdf.js loads only when a PDF is opened. Unused
+  pdf.js parts (QuickJS for PDF scripts, and the non-WebAssembly image decoders) are not shipped.
 
 ## Legal pages and cookies
 
@@ -55,7 +65,10 @@ stateless, and this stops Azure setting its `ARRAffinity` cookies.
   HEAD and POST.
 - **Rate limiting:** `/api/tools` and `/api/inspect` allow `RATE_LIMIT_PER_MINUTE`
   requests per visitor (default 120), using the client address Azure passes in
-  `X-Client-IP` / `X-Forwarded-For`.
+  `X-Client-IP` / `X-Forwarded-For`. Unlock PDF has its own, much smaller bucket (a twelfth
+  of that, 10 a minute by default) so the site can't be used to guess passwords.
+- **Dependency updates:** Dependabot (`.github/dependabot.yml`) opens weekly pull requests
+  for NuGet packages and GitHub Actions, and never moves PDFsharp onto its AGPL versions.
 - **Only this site may use the API:** POSTs that browsers mark as cross-site
   (`Sec-Fetch-Site`, or a foreign `Origin`) are refused, so other websites can't use the
   server as a free backend.

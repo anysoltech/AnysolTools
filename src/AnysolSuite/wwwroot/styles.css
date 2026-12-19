@@ -595,3 +595,17 @@ h1, h2 { line-height: 1.2; margin: 0; }
 .app textarea.mono[readonly] { background: var(--soft); }
 .app input[type=file] { font: inherit; font-size: .92rem; color: var(--ink-2); }
 .app textarea:not(.mono) { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 9px; background: var(--card); color: var(--ink); resize: vertical; }
+/* invoice */
+.inv-parties { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.inv-party { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px 14px; display: flex; flex-direction: column; gap: 10px; margin: 0; min-width: 0; }
+.inv-party legend { font-weight: 600; padding: 0 6px; }
+.inv-items { width: 100%; border-collapse: collapse; }
+.inv-items th, .inv-items td { padding: 4px; text-align: left; font-size: .88rem; }
+.inv-items td input, .inv-items td select { width: 100%; font: inherit; padding: 7px 8px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--card); color: var(--ink); }
+.inv-items td input:focus, .inv-items td select:focus { outline: 2px solid var(--brand); outline-offset: 0; border-color: var(--brand); }
+.inv-items td:first-child { min-width: 12em; }
+.inv-amt { white-space: nowrap; text-align: right; }
+.inv-sum { max-width: 360px; margin-left: auto; gap: 6px; }
+.inv-line { display: flex; justify-content: space-between; gap: 16px; }
+.inv-total { border-top: 1px solid var(--line); padding-top: 6px; font-size: 1.05rem; }
+.inv .check { display: flex; gap: 8px; align-items: center; font-size: .9rem; }
