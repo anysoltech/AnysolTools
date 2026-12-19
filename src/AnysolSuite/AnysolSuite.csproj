@@ -22,7 +22,7 @@
     <PackageReference Include="Markdig" Version="1.6.0" />
     <PackageReference Include="PdfPig" Version="0.1.16" />
     <PackageReference Include="PDFsharp" Version="6.2.4" />
-    <PackageReference Include="PDFtoImage" Version="6.0.0" />
+    <PackageReference Include="PDFtoImage" Version="6.1.0" />
     <!-- Pinned: a library pulls in 8.0.1, which has known vulnerabilities (GHSA-846f-f764-76mx). -->
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
     <PackageReference Include="Tabula" Version="1.0.1" />
