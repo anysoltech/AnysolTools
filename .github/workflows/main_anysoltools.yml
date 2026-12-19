@@ -112,7 +112,7 @@ jobs:
           path: publish
 
       - name: Login to Azure
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_53C2E7655F00444E8C0C893C180B2C50 }}
           tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_ABE958F4CDF14305BF6405F32F41B5B5 }}
