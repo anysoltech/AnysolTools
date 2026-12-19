@@ -50,16 +50,25 @@ builder.Services.AddRateLimiter(o =>
             ctx.HttpContext.Response.Headers.RetryAfter = ((int)Math.Ceiling(wait.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
         await ctx.HttpContext.Response.WriteAsJsonAsync(new { error = "Too many requests. Please wait a moment and try again." }, ct);
     };
-    o.AddPolicy("tools", ctx => RateLimitPartition.GetTokenBucketLimiter(
-        SecurityHeaders.ClientKey(ctx),
+    // Tools that take a password get a much smaller bucket of their own (a tenth of the normal rate),
+    // so the site can't be used to guess PDF passwords at speed.
+    var slowTools = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "unlock" };
+    var slowRate = Math.Max(1, settings.RatePerMinute / 12);
+    o.AddPolicy("tools", ctx =>
+    {
+        var slow = ctx.Request.RouteValues["id"] is string tid && slowTools.Contains(tid);
+        var rate = slow ? slowRate : settings.RatePerMinute;
+        return RateLimitPartition.GetTokenBucketLimiter(
+        SecurityHeaders.ClientKey(ctx) + (slow ? "|pw" : ""),
         _ => new TokenBucketRateLimiterOptions
         {
-            TokenLimit = settings.RatePerMinute,
-            TokensPerPeriod = settings.RatePerMinute,
+            TokenLimit = rate,
+            TokensPerPeriod = rate,
             ReplenishmentPeriod = TimeSpan.FromMinutes(1),
             QueueLimit = 0,
             AutoReplenishment = true,
-        }));
+        });
+    });
 });
 
 var app = builder.Build();
@@ -93,13 +102,35 @@ types.Mappings[".icc"] = "application/vnd.iccprofile";
 var assetVersion = typeof(Program).Assembly.ManifestModule.ModuleVersionId.ToString("N")[..10];
 var indexPath = Path.Combine(app.Environment.WebRootPath, "index.html");
 var indexHtml = File.ReadAllText(indexPath).Replace("__V__", assetVersion);
+// The home page is compressed once at start-up (it changes only with a deploy), so each visit costs no CPU.
+var indexRaw = System.Text.Encoding.UTF8.GetBytes(indexHtml);
+var indexBr = Squeeze(indexRaw, true);
+var indexGz = Squeeze(indexRaw, false);
+var indexTag = $"\"{assetVersion}-i\"";
+static byte[] Squeeze(byte[] data, bool br)
+{
+    using var ms = new MemoryStream();
+    using (Stream z = br
+        ? new System.IO.Compression.BrotliStream(ms, System.IO.Compression.CompressionLevel.SmallestSize, leaveOpen: true)
+        : new System.IO.Compression.GZipStream(ms, System.IO.Compression.CompressionLevel.SmallestSize, leaveOpen: true))
+        z.Write(data);
+    return ms.ToArray();
+}
 app.Use(async (ctx, next) =>
 {
     if (ctx.Request.Path.Value is "/" or "/index.html" && (HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method)))
     {
         ctx.Response.ContentType = "text/html; charset=utf-8";
         ctx.Response.Headers.CacheControl = "no-cache";
-        if (HttpMethods.IsGet(ctx.Request.Method)) await ctx.Response.WriteAsync(indexHtml);
+        ctx.Response.Headers.ETag = indexTag;
+        ctx.Response.Headers.Vary = "Accept-Encoding";
+        if (ctx.Request.Headers.IfNoneMatch == indexTag) { ctx.Response.StatusCode = StatusCodes.Status304NotModified; return; }
+        var accept = ctx.Request.Headers.AcceptEncoding.ToString();
+        var (body, enc) = accept.Contains("br", StringComparison.OrdinalIgnoreCase) ? (indexBr, "br")
+            : accept.Contains("gzip", StringComparison.OrdinalIgnoreCase) ? (indexGz, "gzip") : (indexRaw, null);
+        if (enc is not null) ctx.Response.Headers.ContentEncoding = enc;
+        ctx.Response.ContentLength = body.Length;
+        if (HttpMethods.IsGet(ctx.Request.Method)) await ctx.Response.Body.WriteAsync(body);
         return;
     }
     await next();
@@ -191,16 +222,8 @@ var configJson = JsonSerializer.SerializeToUtf8Bytes(new
     legal = new { contact_email = settings.ContactEmail, grievance_officer = settings.GrievanceOfficer, address = settings.LegalAddress },
     tools = Registry.PublicList(),
 }, json);
-byte[] Squeeze(bool br)
-{
-    using var ms = new MemoryStream();
-    using (Stream z = br ? new System.IO.Compression.BrotliStream(ms, System.IO.Compression.CompressionLevel.SmallestSize, true)
-                         : new System.IO.Compression.GZipStream(ms, System.IO.Compression.CompressionLevel.SmallestSize, true))
-        z.Write(configJson);
-    return ms.ToArray();
-}
-var configBr = new Lazy<byte[]>(() => Squeeze(true));
-var configGz = new Lazy<byte[]>(() => Squeeze(false));
+var configBr = new Lazy<byte[]>(() => Squeeze(configJson, true));
+var configGz = new Lazy<byte[]>(() => Squeeze(configJson, false));
 app.MapGet("/api/config", async (HttpContext ctx) =>
 {
     var r = ctx.Response;

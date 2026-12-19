@@ -279,7 +279,8 @@ public static class SecurityHeaders
         h["Referrer-Policy"] = "same-origin";
         h["X-Frame-Options"] = "DENY";
         h["Content-Security-Policy"] = ctx.Request.IsHttps ? Csp + "; upgrade-insecure-requests" : Csp;
-        h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=()";
+        // The microphone and screen capture stay limited to this site, for the Screen Recorder.
+        h["Permissions-Policy"] = "camera=(), microphone=(self), display-capture=(self), geolocation=(), payment=(), usb=(), serial=()";
         h["Cross-Origin-Opener-Policy"] = "same-origin";
         h["Cross-Origin-Resource-Policy"] = "same-origin";
         h["X-Permitted-Cross-Domain-Policies"] = "none";

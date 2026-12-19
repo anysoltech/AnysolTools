@@ -66,6 +66,18 @@ jobs:
           find publish -name "*.pdb" -delete
           rm -f publish/appsettings.Development.json
 
+      # Our own scripts and styles are shipped minified (vendor files already are), so pages download less.
+      - name: Minify scripts and styles
+        shell: bash
+        run: |
+          W=publish/wwwroot
+          mapfile -t JS < <(find "$W" -path "$W/vendor" -prune -o \( -name '*.js' -o -name '*.css' \) -type f -print)
+          mapfile -t MJS < <(find "$W" -path "$W/vendor" -prune -o -name '*.mjs' -type f -print)
+          before=$(cat "${JS[@]}" "${MJS[@]}" | wc -c)
+          npx --yes esbuild@0.28.2 "${JS[@]}" --minify --outdir="$W" --outbase="$W" --allow-overwrite --log-level=warning
+          npx --yes esbuild@0.28.2 "${MJS[@]}" --minify --outdir="$W" --outbase="$W" --allow-overwrite --out-extension:.js=.mjs --log-level=warning
+          echo "Minified ${#JS[@]} + ${#MJS[@]} files: $before -> $(cat "${JS[@]}" "${MJS[@]}" | wc -c) bytes"
+
       - name: Check the package
         shell: bash
         run: |

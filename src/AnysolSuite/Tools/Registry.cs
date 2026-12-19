@@ -416,6 +416,16 @@ public static class Registry
             "Hear any text read aloud in English, Hindi and other languages, at the speed you like.");
         yield return App("crop-image", "Crop & Flip Image", "Images", "crop2", "cropimage",
             "Crop with preset ratios such as passport size, rotate, flip and resize, then save as JPG, PNG or WebP.");
+        yield return App("image-collage", "Photo Collage", "Images", "collage", "collage",
+            "Arrange 2 to 9 photos in a grid with spacing, rounded corners and a background colour, and save as one image.");
+        yield return App("favicon-generator", "Favicon Generator", "Images", "favicon", "favicon",
+            "Make a website icon from an image, text or emoji: favicon.ico plus PNG sizes for phones, with the HTML to paste.");
+        yield return App("image-palette", "Color Palette from Image", "Images", "drops", "palette",
+            "Pick out the main colours of a photo or logo, with HEX and RGB codes and CSS to copy.");
+        yield return App("screen-recorder", "Screen Recorder", "Files", "record", "screenrec",
+            "Record your screen, a window or a tab, with optional microphone, and save it as a video. Nothing is uploaded.");
+        yield return App("typing-test", "Typing Speed Test", "Text", "keyboard", "typing",
+            "Measure your typing speed in words per minute and your accuracy, over 30 seconds to 2 minutes.");
     }
 
     private static IEnumerable<ToolDef> Utilities()
@@ -634,6 +644,9 @@ public static class Registry
             Accept = None, Cta = "Create HTML", Options = [Opt("text", "Markdown", "textarea")] };
 
         // ---------------- Calculators
+        yield return new() { Id = "invoice-generator", Name = "GST Invoice Generator", Group = "Calculators", Icon = "receipt",
+            Run = Invoice.Run, Ui = "app", Mode = "invoice", Accept = None,
+            Desc = "Make a GST tax invoice as a PDF, with CGST and SGST or IGST, totals and the amount in words worked out for you." };
         yield return new() { Id = "gst-calculator", Name = "GST Calculator", Group = "Calculators", Icon = "rupee", Run = Calculators.Gst, Inline = "text",
             Desc = "Add or remove GST with the CGST, SGST and IGST split, and optional cess.",
             Accept = None, Cta = "Calculate", Options =
